@@ -67,6 +67,8 @@
             pkgs.libxcursor
             pkgs.libxinerama
           ];
+
+          TENPO_FINAL_DRV = config.haskellProjects.default.outputs.packages.tenpo.package;
         in
         {
           treefmt = {
@@ -102,7 +104,8 @@
             };
           };
 
-          packages.default = config.haskellProjects.default.outputs.packages.tenpo.package;
+          # packages.tenpo and etc are defined via haskell-flake.
+          packages.default = TENPO_FINAL_DRV;
         };
     };
 }
