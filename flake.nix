@@ -42,15 +42,7 @@
           ...
         }:
         let
-          # The replacement of pkgs.haskellPackages
-          hp = pkgs.haskell.packages.ghc9103;
-
-          GHC = hp.ghc;
           nativeBuildInputs = [
-            GHC # Haskell compiler
-            pkgs.cabal-install # Haskell cabal package manager
-            pkgs.haskell-language-server # Haskell language server
-            hp.hspec-discover # Hspec test discover & runner tool
             pkgs.nil # Nix LSP
           ];
 
@@ -95,12 +87,25 @@
           };
 
           haskellProjects.default = {
-            basePackages = hp;
+            basePackages = pkgs.haskell.packages.ghc9103;
 
             packages = {
               aztecs.source = inputs.aztecs;
               aztecs-gl.source = inputs.aztecs-gl;
               aztecs-glfw.source = inputs.aztecs-glfw;
+            };
+
+            devShell = {
+              enable = true;
+              hlsCheck.enable = true;
+              hoogle = true;
+              tools = hp: {
+                hspec-discover = hp.hspec-discover; # Hspec test discover & runner tool
+              };
+
+              mkShellArgs = {
+                inherit buildInputs nativeBuildInputs;
+              };
             };
           };
 
