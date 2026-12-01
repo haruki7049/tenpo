@@ -1,6 +1,7 @@
 {
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixpkgs-unstable";
+    haskell-flake.url = "github:srid/haskell-flake";
     flake-parts = {
       url = "github:hercules-ci/flake-parts";
       inputs.nixpkgs-lib.follows = "nixpkgs";
@@ -9,6 +10,14 @@
       url = "github:numtide/treefmt-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # Haskell inputs
+    aztecs.url = "github:haruki7049/aztecs";
+    aztecs.flake = false;
+    aztecs-gl.url = "github:haruki7049/aztecs-gl";
+    aztecs-gl.flake = false;
+    aztecs-glfw.url = "github:haruki7049/aztecs-glfw";
+    aztecs-glfw.flake = false;
   };
 
   outputs =
@@ -22,6 +31,7 @@
 
       imports = [
         inputs.treefmt-nix.flakeModule
+        inputs.haskell-flake.flakeModule
       ];
 
       perSystem =
@@ -33,12 +43,7 @@
         }:
         let
           # The replacement of pkgs.haskellPackages
-          hp = pkgs.haskell.packages.ghc9103.extend (
-            pkgs.haskell.lib.compose.packageSourceOverrides {
-              tenpo = ./packages/tenpo;
-              tenpo-shared = ./packages/tenpo-shared;
-            }
-          );
+          hp = pkgs.haskell.packages.ghc9103;
 
           GHC = hp.ghc;
           nativeBuildInputs = [
@@ -87,15 +92,17 @@
             programs.shfmt.enable = true;
           };
 
-          packages = {
-            default = hp.tenpo;
-            inherit (hp) tenpo;
+          haskellProjects.default = {
+            basePackages = hp;
+
+            packages = {
+              aztecs.source = inputs.aztecs;
+              aztecs-gl.source = inputs.aztecs-gl;
+              aztecs-glfw.source = inputs.aztecs-glfw;
+            };
           };
 
-          devShells.default = pkgs.mkShell {
-            inherit buildInputs nativeBuildInputs;
-            inputsFrom = [ config.treefmt.build.devShell ];
-          };
+          packages.default = config.haskellProjects.default.outputs.packages.tenpo.package;
         };
     };
 }
