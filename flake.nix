@@ -87,7 +87,7 @@
           };
 
           haskellProjects.default = {
-            basePackages = pkgs.haskell.packages.ghc9103;
+            basePackages = pkgs.haskell.packages.ghc912;
 
             packages = {
               aztecs.source = inputs.aztecs;
