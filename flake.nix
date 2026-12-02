@@ -1,6 +1,7 @@
 {
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixpkgs-unstable";
+    haskell-flake.url = "github:srid/haskell-flake";
     flake-parts = {
       url = "github:hercules-ci/flake-parts";
       inputs.nixpkgs-lib.follows = "nixpkgs";
@@ -9,6 +10,14 @@
       url = "github:numtide/treefmt-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # Haskell inputs
+    aztecs.url = "github:haruki7049/aztecs";
+    aztecs.flake = false;
+    aztecs-gl.url = "github:haruki7049/aztecs-gl";
+    aztecs-gl.flake = false;
+    aztecs-glfw.url = "github:haruki7049/aztecs-glfw";
+    aztecs-glfw.flake = false;
   };
 
   outputs =
@@ -22,6 +31,7 @@
 
       imports = [
         inputs.treefmt-nix.flakeModule
+        inputs.haskell-flake.flakeModule
       ];
 
       perSystem =
@@ -32,19 +42,7 @@
           ...
         }:
         let
-          # The replacement of pkgs.haskellPackages
-          hp = pkgs.haskell.packages.ghc9103.extend (
-            pkgs.haskell.lib.compose.packageSourceOverrides {
-              tenpo = ./packages/tenpo;
-              tenpo-shared = ./packages/tenpo-shared;
-            }
-          );
-
-          GHC = hp.ghc;
           nativeBuildInputs = [
-            GHC # Haskell compiler
-            pkgs.cabal-install # Haskell cabal package manager
-            pkgs.haskell-language-server # Haskell language server
             pkgs.nil # Nix LSP
           ];
 
@@ -61,6 +59,8 @@
             pkgs.libxcursor
             pkgs.libxinerama
           ];
+
+          TENPO_FINAL_DRV = config.haskellProjects.default.outputs.packages.tenpo.package;
         in
         {
           treefmt = {
@@ -86,19 +86,37 @@
             programs.shfmt.enable = true;
           };
 
+          haskellProjects.default = {
+            basePackages = pkgs.haskell.packages.ghc912;
+
+            packages = {
+              aztecs.source = inputs.aztecs;
+              aztecs-gl.source = inputs.aztecs-gl;
+              aztecs-glfw.source = inputs.aztecs-glfw;
+            };
+
+            devShell = {
+              enable = true;
+              hlsCheck.enable = true;
+              hoogle = true;
+              tools = hp: {
+                hspec-discover = hp.hspec-discover; # Hspec test discover & runner tool
+              };
+
+              mkShellArgs = {
+                inherit buildInputs nativeBuildInputs;
+              };
+            };
+          };
+
+          # Build both packages (and run the tenpo-shared test suite) with `nix flake check`.
           checks = {
-            inherit (hp) tenpo tenpo-shared;
+            tenpo = config.haskellProjects.default.outputs.packages.tenpo.package;
+            tenpo-shared = config.haskellProjects.default.outputs.packages.tenpo-shared.package;
           };
 
-          packages = {
-            default = hp.tenpo;
-            inherit (hp) tenpo;
-          };
-
-          devShells.default = pkgs.mkShell {
-            inherit buildInputs nativeBuildInputs;
-            inputsFrom = [ config.treefmt.build.devShell ];
-          };
+          # packages.tenpo and etc are defined via haskell-flake.
+          packages.default = TENPO_FINAL_DRV;
         };
     };
 }
