@@ -55,8 +55,17 @@ jobs:
           cabal-version: latest
       - name: Update cabal index-state
         run: cabal update
+      - name: Install system libraries (macOS)
+        if: runner.os == 'macOS'
+        run: brew install glfw pkgconf
       - name: Configure cabal
+        if: runner.os != 'macOS'
         run: cabal configure --enable-tests --enable-documentation
+      # The bundled GLFW of bindings-GLFW fails to link on macOS, because
+      # `-framework` is passed only to its first argument. Use the system GLFW.
+      - name: Configure cabal (macOS)
+        if: runner.os == 'macOS'
+        run: cabal configure --enable-tests --enable-documentation --constraint='bindings-GLFW +system-GLFW'
       - uses: actions/cache@v4
         with:
           path: |
