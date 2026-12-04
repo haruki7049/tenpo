@@ -97,7 +97,6 @@
 
             devShell = {
               enable = true;
-              hlsCheck.enable = true;
               hoogle = true;
               tools = hp: {
                 hspec-discover = hp.hspec-discover; # Hspec test discover & runner tool
@@ -107,6 +106,12 @@
                 inherit buildInputs nativeBuildInputs;
               };
             };
+          };
+
+          # Build both packages (and run the tenpo-shared test suite) with `nix flake check`.
+          checks = {
+            tenpo = config.haskellProjects.default.outputs.packages.tenpo.package;
+            tenpo-shared = config.haskellProjects.default.outputs.packages.tenpo-shared.package;
           };
 
           # packages.tenpo and etc are defined via haskell-flake.

@@ -15,9 +15,8 @@ executable tenpo
   main-is:          Main.hs
   hs-source-dirs:   app
   default-language: GHC2024
-
   build-depends:
     , aztecs
     , aztecs-gl
     , aztecs-glfw
-    , base         ^>=4.20.2.0
+    , base
