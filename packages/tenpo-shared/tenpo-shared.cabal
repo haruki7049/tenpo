@@ -14,12 +14,8 @@ library
   import:           warnings
   hs-source-dirs:   src
   default-language: GHC2024
-
-  exposed-modules:
-    , Game.Tenpo
-
-  build-depends:
-    , base
+  exposed-modules:  Game.Tenpo
+  build-depends:    base
 
 test-suite tenpo-shared-test
   import:           warnings
@@ -27,10 +23,7 @@ test-suite tenpo-shared-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-
-  other-modules:
-    , Game.TenpoSpec
-
+  other-modules:    Game.TenpoSpec
   build-depends:
     , base
     , hspec
