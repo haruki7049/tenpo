@@ -16,10 +16,10 @@ install-plugin:
 renderer := if os() == "macos" { "--rendering-driver opengl3" } else { "" }
 
 run: build
-	godot --path ./godot {{renderer}}
+    godot --path ./godot {{renderer}}
 
 editor: build
-  godot --path ./godot --editor {{renderer}}
+    godot --path ./godot --editor {{renderer}}
 
 # Import the project, which is required once after a fresh checkout.
 # Without the extension list, Godot crashes on the first import of a project
@@ -32,3 +32,6 @@ import: build
 clean:
     rm --force godot/bin/linux/*.so
     rm --force godot/bin/macos/*.dylib
+
+repl:
+    ghcid --command="cabal repl flib:tenpo-plugin lib:tenpo --enable-multi-repl --repl-options=-fobject-code"
