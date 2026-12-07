@@ -29,6 +29,7 @@ library
   exposed-modules:
     Game
     Game.Font
+    Game.Internal
 
   build-depends:
     , base
@@ -36,3 +37,21 @@ library
     , unliftio
 
   default-language: GHC2024
+
+test-suite tenpo-test
+  import:             warnings
+  type:               exitcode-stdio-1.0
+  hs-source-dirs:     test
+  main-is:            Spec.hs
+  other-modules:
+    Game.FontSpec
+    Game.InternalSpec
+
+  build-tool-depends: hspec-discover:hspec-discover
+  build-depends:
+    , base
+    , gdext
+    , hspec
+    , tenpo
+
+  default-language:   GHC2024
