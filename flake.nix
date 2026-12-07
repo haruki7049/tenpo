@@ -40,10 +40,10 @@
         let
           gp = pkgs.godotPackages_4_5;
           GODOT = gp.godot;
+          GODOT_TEMPLATE = gp.export-template;
 
           platform = if pkgs.stdenv.hostPlatform.isDarwin then "macos" else "linux";
           isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
-          GODOT_TEMPLATE = gp.export-template;
           presetName = if isDarwin then "macOS" else "Linux";
           exportPath = if isDarwin then "tenpo.app" else "bin/tenpo";
 
