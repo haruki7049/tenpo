@@ -13,7 +13,7 @@ import Godot.Variant (Variant (VariantString))
 setup :: Setup
 setup version = do
   unregister <- registerClass (tenpo version)
-  gdPrint (VariantString "[HASKELL] Registered the HelloEcho class.") []
+  gdPrint (VariantString "[HASKELL] Registered the Tenpo class.") []
   pure unregister
 
 $(exportExtension "godot_haskell_entry" 'setup)
