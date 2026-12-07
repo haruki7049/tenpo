@@ -51,59 +51,77 @@
             pkgs.nil # Nix LSP
             pkgs.just # Just task runner
           ];
+
+          # The game, exported with the Godot export templates.
+          TENPO_DRV = pkgs.stdenv.mkDerivation {
+            name = "tenpo";
+
+            dontUnpack = true;
+            # Fixup would strip or patch the exported binaries and break the signature.
+            dontFixup = true;
+
+            nativeBuildInputs = [
+              GODOT
+            ]
+            # Godot signs the exported bundle with codesign
+            ++ lib.optional isDarwin pkgs.darwin.sigtool;
+
+            buildPhase = ''
+              runHook preBuild
+
+              export HOME=$(mktemp -d)
+
+              # Where Godot looks for the export templates
+              templates=${
+                if isDarwin then "$HOME/Library/Application\\ Support/Godot" else "$HOME/.local/share/godot"
+              }/export_templates
+              mkdir -p "$(dirname "$templates")"
+              ln -s ${GODOT_TEMPLATE}/share/godot/export_templates "$templates"
+
+              project=$(mktemp -d)
+              cp -r ${./godot}/. $project
+              chmod -R u+w $project
+              mkdir -p $project/bin/${platform}
+              cp ${config.packages.tenpo}/lib/ghc-*/lib/libtenpo-plugin.* $project/bin/${platform}/
+
+              # Import the project; see the comment of `import` in the Justfile.
+              mkdir -p $project/.godot
+              echo 'res://tenpo.gdextension' > $project/.godot/extension_list.cfg
+              godot --headless --path $project --import
+              ${lib.optionalString isDarwin ''
+                # The template of nixpkgs names its arm64-only binary "universal", and
+                # Godot looks for that name only when the architecture is universal.
+                sed -i 's/^binary_format\/architecture="arm64"/binary_format\/architecture="universal"/' $project/export_presets.cfg
+                # Godot calls codesign with flags that sigtool lacks; sign in installPhase instead.
+                sed -i 's/^application\/bundle_identifier=.*/&\ncodesign\/codesign=0/' $project/export_presets.cfg
+              ''}
+              mkdir -p export/bin
+              godot --headless --path $project --export-release ${presetName} $PWD/export/${exportPath}
+
+              runHook postBuild
+            '';
+
+            installPhase = ''
+              runHook preInstall
+
+              mkdir -p $out
+              cp -r export/. $out
+              ${lib.optionalString isDarwin ''
+                # Sign ad hoc, which arm64 macOS requires of every executable and library.
+                export CODESIGN_ALLOCATE=${pkgs.cctools}/bin/codesign_allocate
+                codesign -f -s - $out/tenpo.app/Contents/Frameworks/libtenpo-plugin.dylib
+                codesign -f -s - $out/tenpo.app
+                # Not a symlink: the executable finds its .pck through its own path.
+                # Godot of nixpkgs crashes on macOS with the default Metal renderer; see `renderer` in the Justfile.
+                printf '#!/bin/sh\nexec %s/tenpo.app/Contents/MacOS/tenpo --rendering-driver opengl3 "$@"\n' $out > $out/bin/tenpo
+                chmod +x $out/bin/tenpo
+              ''}
+
+              runHook postInstall
+            '';
+          };
         in
         {
-          # The game, exported with the Godot export templates.
-          packages.default =
-            pkgs.runCommand "tenpo"
-              {
-                nativeBuildInputs = [
-                  GODOT
-                ]
-                # Godot signs the exported bundle with codesign
-                ++ lib.optional isDarwin pkgs.darwin.sigtool;
-              }
-              ''
-                                                export HOME=$(mktemp -d)
-
-                                                # Where Godot looks for the export templates
-                                                templates=${
-                                                  if isDarwin then "$HOME/Library/Application\\ Support/Godot" else "$HOME/.local/share/godot"
-                                                }/export_templates
-                                                mkdir -p "$(dirname "$templates")"
-                                                ln -s ${GODOT_TEMPLATE}/share/godot/export_templates "$templates"
-
-                                                project=$(mktemp -d)
-                                                cp -r ${./godot}/. $project
-                                                chmod -R u+w $project
-                                                mkdir -p $project/bin/${platform}
-                                                cp ${config.packages.tenpo}/lib/ghc-*/lib/libtenpo-plugin.* $project/bin/${platform}/
-
-                                                # Import the project; see the comment of `import` in the Justfile.
-                                                mkdir -p $project/.godot
-                                                echo 'res://tenpo.gdextension' > $project/.godot/extension_list.cfg
-                                                godot --headless --path $project --import
-                                ${lib.optionalString isDarwin ''
-                                                                  # The template of nixpkgs names its arm64-only binary "universal", and
-                                                                  # Godot looks for that name only when the architecture is universal.
-                                                                  sed -i 's/^binary_format\/architecture="arm64"/binary_format\/architecture="universal"/' $project/export_presets.cfg
-                                  # Godot calls codesign with flags that sigtool lacks; sign below instead.
-                                  sed -i 's/^application\/bundle_identifier=.*/&\ncodesign\/codesign=0/' $project/export_presets.cfg
-                                ''}
-
-                                                mkdir -p $out/bin
-                                                godot --headless --path $project --export-release ${presetName} $out/${exportPath}
-                ${lib.optionalString isDarwin ''
-                                  # Sign ad hoc, which arm64 macOS requires of every executable and library.
-                                  export CODESIGN_ALLOCATE=${pkgs.cctools}/bin/codesign_allocate
-                  codesign -f -s - $out/tenpo.app/Contents/Frameworks/libtenpo-plugin.dylib
-                                  codesign -f -s - $out/tenpo.app
-                                  # Not a symlink: the executable finds its .pck through its own path.
-                                  printf '#!/bin/sh\nexec %s/tenpo.app/Contents/MacOS/tenpo "$@"\n' $out > $out/bin/tenpo
-                                  chmod +x $out/bin/tenpo
-                ''}
-              '';
-
           treefmt = {
             projectRootFile = ".git/config";
 
@@ -157,6 +175,8 @@
               };
             };
           };
+
+          packages.default = TENPO_DRV;
         };
     };
 }
