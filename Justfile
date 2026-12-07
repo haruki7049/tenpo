@@ -29,13 +29,6 @@ import: build
     echo 'res://tenpo.gdextension' > ./godot/.godot/extension_list.cfg
     godot --headless --path ./godot --import
 
-# Build a distributable Linux x86_64 game into ./dist-game
-dist:
-    podman build -t echo-hello-dist ./Containerfile
-    rm -rf ./dist-game
-    mkdir ./dist-game
-    podman run --rm -v "{{justfile_directory()}}/../..:/repo:ro" -v "{{justfile_directory()}}/dist-game:/out" echo-hello-dist
-
 clean:
     rm --force godot/bin/linux/*.so
     rm --force godot/bin/macos/*.dylib
