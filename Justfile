@@ -12,7 +12,7 @@ install-plugin:
 # Copy the plugin into godot/bin/macos, bundle the libraries it needs, and sign them.
 [macos]
 install-plugin:
-    ./scripts/bundle-macos.sh {{src}} ./godot/bin/macos
+    cp {{src}} ./godot/bin/macos
 
 # Godot of nixpkgs crashes on macOS with the default Metal renderer.
 renderer := if os() == "macos" { "--rendering-driver opengl3" } else { "" }
