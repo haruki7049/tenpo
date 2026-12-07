@@ -18,6 +18,9 @@ renderer := if os() == "macos" { "--rendering-driver opengl3" } else { "" }
 run: build
 	godot --path ./godot {{renderer}}
 
+editor: build
+  godot --path ./godot --editor {{renderer}}
+
 # Import the project, which is required once after a fresh checkout.
 # Without the extension list, Godot crashes on the first import of a project
 # whose extension registers a class (godotengine/godot#111645).
