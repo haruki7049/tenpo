@@ -21,3 +21,7 @@ window/size/resizable=false
 
 [editor]
 run/main_run_args="--rendering-driver opengl3"
+
+[rendering]
+
+textures/vram_compression/import_etc2_astc=true
