@@ -3,5 +3,5 @@ entry_symbol = "godot_haskell_entry"
 compatibility_minimum = "4.5"
 
 [libraries]
-linux.x86_64 = "res://bin/linux/libecho-hello-plugin.so"
-macos.arm64 = "res://bin/macos/libecho-hello-plugin.dylib"
+linux.x86_64 = "res://bin/linux/libtenpo-plugin.so"
+macos.arm64 = "res://bin/macos/libtenpo-plugin.dylib"

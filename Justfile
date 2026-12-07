@@ -32,3 +32,7 @@ dist:
     rm -rf ./dist-game
     mkdir ./dist-game
     podman run --rm -v "{{justfile_directory()}}/../..:/repo:ro" -v "{{justfile_directory()}}/dist-game:/out" echo-hello-dist
+
+clean:
+    rm --force godot/bin/linux/*.so
+    rm --force godot/bin/macos/*.dylib

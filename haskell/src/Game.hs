@@ -1,10 +1,10 @@
--- | The @HelloEcho@ node: it greets with a label, assembles the word HELLO out
+-- | The @Tenpo@ node: it greets with a label, assembles the word HELLO out
 -- of polygons and lets it echo across the screen.
 --
 -- What to show is computed by pure functions, in the second half of the module.
 -- The actions of the first half read and write the state and call the engine.
 module Game
-  ( helloEcho,
+  ( tenpo,
   )
 where
 
@@ -78,9 +78,9 @@ import Godot.Virtuals.N (nodeVirtualProcess)
 
 -- State -----------------------------------------------------------------------
 
--- | State of one @HelloEcho@ node: what @_ready@ has built, and the time which
+-- | State of one @Tenpo@ node: what @_ready@ has built, and the time which
 -- has passed since.
-data Hello = Hello
+data Tenpo = Tenpo
   { self :: Node2D,
     scene :: Scene,
     clock :: Clock
@@ -110,12 +110,12 @@ newtype Clock = Clock
   { elapsed :: Double
   }
 
--- | The class registered as @HelloEcho@, derived from @Node2D@. The argument is
+-- | The class registered as @Tenpo@, derived from @Node2D@. The argument is
 -- the version string of the running engine.
-helloEcho :: String -> ClassSpec Hello
-helloEcho version =
+tenpo :: String -> ClassSpec Tenpo
+tenpo version =
   ClassSpec
-    { thisClass = extensionClass "HelloEcho" node2DClass id,
+    { thisClass = extensionClass "Tenpo" node2DClass id,
       lifecycle = AtReady (ready version),
       virtuals =
         [ virtual nodeVirtualProcess process,
@@ -127,12 +127,12 @@ helloEcho version =
 
 -- Virtual methods -------------------------------------------------------------
 
-ready :: String -> Node2D -> GodotM Hello
+ready :: String -> Node2D -> GodotM Tenpo
 ready version root = do
   gdRandomize
   displayServer <- displayServerSingleton
   -- The window 0 is the main one.
-  displayServerWindowSetTitle displayServer "echo-hello: Hello from Haskell" 0
+  displayServerWindowSetTitle displayServer "tenpo: Tenpo from Haskell" 0
   renderingServer <- renderingServerSingleton
   renderingServerSetDefaultClearColor renderingServer backgroundColor
 
@@ -166,13 +166,13 @@ ready version root = do
   mapM_ say details
   startTask root (echoes root 1)
 
-  pure (Hello root (Scene size side built heading) (Clock 0))
+  pure (Tenpo root (Scene size side built heading) (Clock 0))
 
-process :: Ref Hello -> Double -> GodotM ()
+process :: Ref Tenpo -> Double -> GodotM ()
 process ref delta = do
-  hello <- getState ref
-  let current = scene hello
-      next = tick delta (clock hello)
+  state <- getState ref
+  let current = scene state
+      next = tick delta (clock state)
       now = elapsed next
 
   forM_ (blocks current) $ \block ->
@@ -183,7 +183,7 @@ process ref delta = do
   canvasItemSetModulate (title current) titleColor
 
   modifyState ref (\h -> h {clock = next})
-  canvasItemQueueRedraw (self hello)
+  canvasItemQueueRedraw (self state)
 
 -- | Prints an echo message every 'echoInterval' seconds, numbered from the given
 -- number. The task waits for a timer of the tree and ends with the node.
@@ -199,10 +199,10 @@ echoes root number = do
     echoes root (number + 1)
 
 -- | Draws behind the children.
-draw :: Ref Hello -> GodotM ()
+draw :: Ref Tenpo -> GodotM ()
 draw ref = do
-  hello <- getState ref
-  mapM_ (render (self hello)) (scenery (elapsed (clock hello)) (scene hello))
+  state <- getState ref
+  mapM_ (render (self state)) (scenery (elapsed (clock state)) (scene state))
 
 -- Calls into the engine -------------------------------------------------------
 
@@ -364,7 +364,7 @@ footerText :: [String] -> String
 footerText = intercalate " | "
 
 readyMessage :: Int64 -> String
-readyMessage children = "HelloEcho is ready with " ++ show children ++ " child nodes."
+readyMessage children = "Tenpo is ready with " ++ show children ++ " child nodes."
 
 echoMessage :: Int -> Double -> String
 echoMessage number fps =
