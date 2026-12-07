@@ -90,9 +90,6 @@
               echo 'res://tenpo.gdextension' > $project/.godot/extension_list.cfg
               godot --headless --path $project --import
               ${lib.optionalString isDarwin ''
-                # The template of nixpkgs names its arm64-only binary "universal", and
-                # Godot looks for that name only when the architecture is universal.
-                sed -i 's/^binary_format\/architecture="arm64"/binary_format\/architecture="universal"/' $project/export_presets.cfg
                 # Godot calls codesign with flags that sigtool lacks; sign in installPhase instead.
                 sed -i 's/^application\/bundle_identifier=.*/&\ncodesign\/codesign=0/' $project/export_presets.cfg
               ''}
