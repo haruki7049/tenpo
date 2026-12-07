@@ -32,7 +32,7 @@ Run these through `just`:
 - `just editor` — build and open the Godot editor.
 - `just import` — import the Godot project; required once after a fresh checkout.
 - `just clean` — remove the installed plugin libraries.
-- `just repl` — `ghcid` on the multi-repl of the plugin and the library.
+- `just watch` — `ghcid` on the multi-repl of the plugin and the library.
 
 Verification (also run by CI on Ubuntu and macOS): `nix flake check --print-build-logs`.
 
