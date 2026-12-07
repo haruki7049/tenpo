@@ -33,5 +33,5 @@ clean:
     rm --force godot/bin/linux/*.so
     rm --force godot/bin/macos/*.dylib
 
-repl:
+watch:
     ghcid --command="cabal repl flib:tenpo-plugin lib:tenpo --enable-multi-repl --repl-options=-fobject-code"
