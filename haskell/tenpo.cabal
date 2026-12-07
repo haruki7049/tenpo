@@ -1,0 +1,40 @@
+cabal-version: 3.14
+name:          tenpo
+version:       0.1.0.0
+license:       MIT
+author:        haruki7049
+maintainer:    haruki7049@mail.haruki7049.dev
+category:      Game
+build-type:    Simple
+
+common warnings
+  ghc-options: -Wall
+
+foreign-library tenpo-plugin
+  import:           warnings
+  type:             native-shared
+  hs-source-dirs:   plugin
+  default-language: GHC2024
+  ghc-options:      -threaded
+  build-depends:
+    , base
+    , gdext
+    , tenpo
+
+  other-modules:    Extension
+
+library
+  import:           warnings
+  hs-source-dirs:   src
+  exposed-modules:
+    Game
+    Game.Font
+
+  -- The gdext is taken via `/packages/gdext` directory on this repo.
+  -- It is written on `/cabal.project`
+  build-depends:
+    , base
+    , gdext
+    , unliftio
+
+  default-language: GHC2024
