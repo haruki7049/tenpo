@@ -11,7 +11,9 @@ tenpo is a Godot 4.5 game whose game logic is written in Haskell. The Haskell co
 ## Layout
 
 - `haskell/` — the Cabal package `tenpo` (GHC 9.12, `GHC2024`, `-Wall`).
-  - `src/` — the `tenpo` library (`Game`, `Game.Font`). Pure functions and engine-facing actions live here.
+  - `src/` — the `tenpo` library (`Game`, `Game.Font`, `Game.Internal`). Pure functions live in `Game.Internal` and
+    `Game.Font`; engine-facing actions live in `Game`.
+  - `test/` — the hspec test suite `tenpo-test`, which covers the pure functions.
   - `plugin/Extension.hs` — the entry point of the `tenpo-plugin` foreign library.
 - `godot/` — the Godot project (scenes, `project.godot`, export presets). The built plugin is installed into
   `godot/bin/linux` or `godot/bin/macos`, which are git-ignored.
@@ -31,6 +33,7 @@ Run these through `just`:
 - `just run` — build and run the game.
 - `just editor` — build and open the Godot editor.
 - `just import` — import the Godot project; required once after a fresh checkout.
+- `just test` — run the test suite (`cabal test tenpo-test`).
 - `just clean` — remove the installed plugin libraries.
 - `just watch` — `ghcid` on the multi-repl of the plugin and the library.
 
@@ -43,6 +46,6 @@ Verification (also run by CI on Ubuntu and macOS): `nix flake check --print-buil
   newline.
 - Keep the code free of `-Wall` warnings.
 - Keep decisions about what to show in pure functions, and keep the actions that read or write state and call the engine
-  separate from them, as `haskell/src/Game.hs` does.
+  separate from them, as `haskell/src/Game.hs` does. Add tests for new pure functions under `haskell/test/`.
 - Put new Haskell modules under `haskell/src/` and list them in `exposed-modules` of `haskell/tenpo.cabal`.
 - Keep macOS and Linux behavior in sync; platform-specific steps are marked in the `Justfile` (`[linux]`, `[macos]`).
