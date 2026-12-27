@@ -2,11 +2,27 @@
 
 module Main where
 
-import Aztecs
+import Aztecs (Parent (Parent), bundle, lookup, runAccess_, spawn)
 import Aztecs.GL.D2
+  ( Circle (Circle),
+    Rectangle (Rectangle),
+    Transform (transformRotation, transformScale, transformTranslation),
+    Transform2D,
+    Triangle (Triangle),
+    V2 (V2),
+    color,
+    render,
+    transform2d,
+  )
 import Aztecs.GLFW
-import Control.Monad.IO.Class
-import System.IO
+  ( Key (Key'Escape),
+    Keys,
+    Window (Window, windowHeight, windowTitle, windowWidth),
+    keyJustPressed,
+    runAccessGLFW,
+  )
+import Control.Monad.IO.Class (MonadIO (liftIO))
+import System.IO (hFlush, stdout)
 import Prelude hiding (lookup)
 
 main :: IO ()
