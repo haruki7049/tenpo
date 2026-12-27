@@ -83,6 +83,18 @@
           haskellProjects.default = {
             basePackages = pkgs.haskell.packages.ghc912;
 
+            # On darwin, OpenAL.cabal links Apple's OpenAL.framework, while
+            # freealut links openal-soft. Mixing the two leaves the AL calls
+            # without a current context, so link openal-soft here as well.
+            settings.OpenAL = lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+              custom = pkgs.haskell.lib.compose.overrideCabal (drv: {
+                postPatch = (drv.postPatch or "") + ''
+                  substituteInPlace OpenAL.cabal \
+                    --replace-fail "frameworks: OpenAL" "extra-libraries: openal"
+                '';
+              });
+            };
+
             devShell = {
               enable = true;
               hoogle = true;
