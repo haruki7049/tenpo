@@ -89,12 +89,6 @@
           haskellProjects.default = {
             basePackages = pkgs.haskell.packages.ghc912;
 
-            packages = {
-              aztecs.source = inputs.aztecs;
-              aztecs-gl.source = inputs.aztecs-gl;
-              aztecs-glfw.source = inputs.aztecs-glfw;
-            };
-
             devShell = {
               enable = true;
               hoogle = true;
