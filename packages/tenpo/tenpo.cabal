@@ -20,4 +20,4 @@ executable tenpo
     , aztecs
     , aztecs-gl
     , aztecs-glfw
-    , base         ^>=4.20.2.0
+    , base

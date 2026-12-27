@@ -19,7 +19,7 @@ library
     , Game.Tenpo
 
   build-depends:
-    , base      ^>=4.20.2.0
+    , base
 
 test-suite tenpo-shared-test
   import:           warnings
@@ -32,6 +32,6 @@ test-suite tenpo-shared-test
     , Game.TenpoSpec
 
   build-depends:
-    , base          ^>=4.20.2.0
+    , base
     , hspec
     , tenpo-shared
