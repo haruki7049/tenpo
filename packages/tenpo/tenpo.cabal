@@ -6,6 +6,7 @@ author:        haruki7049
 maintainer:    haruki7049@mail.haruki7049.dev
 category:      Game
 build-type:    Simple
+extra-source-files: assets/*.wav
 
 common warnings
   ghc-options: -Wall
@@ -13,10 +14,18 @@ common warnings
 executable tenpo
   import:           warnings
   main-is:          Main.hs
-  hs-source-dirs:   app
+  hs-source-dirs:   app src
+  other-modules:
+    Audio
+    Chart
+
   default-language: GHC2024
   build-depends:
     , aztecs
     , aztecs-gl
     , aztecs-glfw
     , base
+    , bytestring
+    , containers
+    , file-embed
+    , ALUT

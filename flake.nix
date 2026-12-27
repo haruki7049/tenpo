@@ -40,6 +40,8 @@
 
           buildInputs = [
             pkgs.zlib
+            pkgs.openal
+            pkgs.freealut
           ]
           ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
             pkgs.libGL

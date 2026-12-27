@@ -1,93 +1,129 @@
 {-# LANGUAGE TypeApplications #-}
 
-module Main where
+module Main (main) where
 
-import Aztecs (Parent (Parent), bundle, lookup, runAccess_, spawn)
+import Audio (playHit, songFinished, songPosition, startSong, withAudio)
+import Aztecs (Component, Parent (Parent), Query, bundle, lookup, query, queryMapWith_, runAccess_, spawn, system)
+import Aztecs.ECS.System (runQuery)
 import Aztecs.GL.D2
-  ( Circle (Circle),
-    Rectangle (Rectangle),
-    Transform (transformRotation, transformScale, transformTranslation),
+  ( Rectangle (Rectangle),
+    Transform (transformTranslation),
     Transform2D,
-    Triangle (Triangle),
     V2 (V2),
     color,
     render,
     transform2d,
   )
 import Aztecs.GLFW
-  ( Key (Key'Escape),
+  ( Key (Key'D, Key'Escape, Key'F, Key'J, Key'K),
     Keys,
     Window (Window, windowHeight, windowTitle, windowWidth),
     keyJustPressed,
     runAccessGLFW,
   )
-import Control.Monad.IO.Class (MonadIO (liftIO))
-import System.IO (hFlush, stdout)
+import Chart (Note (Note, noteLane, noteTime), Resolution (Hit, Missed), chart, expired, pressLane)
+import Control.Monad (forM_, when)
+import Control.Monad.IO.Class (liftIO)
+import Data.IORef (modifyIORef', newIORef, readIORef)
+import qualified Data.IntMap.Strict as IntMap
+import System.IO (BufferMode (LineBuffering), hSetBuffering, stdout)
 import Prelude hiding (lookup)
 
+-- | Links an entity to its index in the chart.
+newtype NoteRef = NoteRef Int
+
+instance (Monad m) => Component m NoteRef
+
+laneKeys :: [(Int, Key)]
+laneKeys = [(0, Key'D), (1, Key'F), (2, Key'J), (3, Key'K)]
+
+-- | The projection puts the origin at the bottom left, with y pointing up.
+laneX :: Int -> Int
+laneX lane = 220 + 120 * lane
+
+judgeY :: Double
+judgeY = 100
+
+-- | Pixels per second of song time.
+speed :: Double
+speed = 300
+
+offscreen :: Int
+offscreen = -200
+
 main :: IO ()
-main = runAccess_ $ do
-  -- Create the window
-  windowEntity <-
-    spawn $
-      bundle $
-        Window
-          { windowTitle = "Aztecs GL",
-            windowWidth = 800,
-            windowHeight = 600
-          }
+main = withAudio $ \audio -> do
+  hSetBuffering stdout LineBuffering
+  resolvedRef <- newIORef IntMap.empty
+  runAccess_ $ do
+    windowEntity <-
+      spawn $
+        bundle
+          Window
+            { windowTitle = "tenpo",
+              windowWidth = 800,
+              windowHeight = 600
+            }
 
-  -- Spawn a red rectangle
-  _ <-
-    spawn $
-      bundle (Rectangle 100 80)
-        <> bundle (transform2d {transformTranslation = V2 200 150} :: Transform2D)
-        <> bundle (color 1 0 0 1)
-        <> bundle (Parent windowEntity)
+    -- Judgement line
+    _ <-
+      spawn $
+        bundle (Rectangle 480 4)
+          <> bundle (transform2d {transformTranslation = V2 400 (round judgeY)} :: Transform2D)
+          <> bundle (color 1 1 1 1)
+          <> bundle (Parent windowEntity)
 
-  -- Spawn a green circle
-  _ <-
-    spawn $
-      bundle (Circle 50 32)
-        <> bundle (transform2d {transformTranslation = V2 400 300} :: Transform2D)
-        <> bundle (color 0 1 0 1)
-        <> bundle (Parent windowEntity)
+    -- One entity per note; its position is derived from the song time.
+    forM_ (zip [0 ..] chart) $ \(i, Note _ lane) ->
+      spawn $
+        bundle (Rectangle 80 16)
+          <> bundle (transform2d {transformTranslation = V2 (laneX lane) offscreen} :: Transform2D)
+          <> bundle (color (if even lane then 0.2 else 1) 0.6 (if even lane then 1 else 0.2) 1)
+          <> bundle (Parent windowEntity)
+          <> bundle (NoteRef i)
 
-  -- Spawn a blue triangle
-  _ <-
-    spawn $
-      bundle (Triangle (-40) 40 40 40 0 (-40))
-        <> bundle (transform2d {transformTranslation = V2 600 200} :: Transform2D)
-        <> bundle (color 0 0 1 1)
-        <> bundle (Parent windowEntity)
+    liftIO $ do
+      putStrLn "Keys: D F J K. Escape quits."
+      startSong audio
 
-  -- Spawn a yellow rectangle (rotated)
-  _ <-
-    spawn $
-      bundle (Rectangle 60 60)
-        <> bundle (transform2d {transformTranslation = V2 300 450, transformRotation = 45} :: Transform2D)
-        <> bundle (color 1 1 0 1)
-        <> bundle (Parent windowEntity)
+    runAccessGLFW $ do
+      render
+      -- The audio playback position is the game clock.
+      now <- liftIO (songPosition audio)
 
-  -- Spawn a magenta circle (scaled)
-  _ <-
-    spawn $
-      bundle (Circle 30 24)
-        <> bundle (transform2d {transformTranslation = V2 550 450, transformScale = V2 1.5 1.5} :: Transform2D)
-        <> bundle (color 1 0 1 1)
-        <> bundle (Parent windowEntity)
+      mKeys <- lookup @_ @Keys windowEntity
+      forM_ mKeys $ \keys ->
+        forM_ laneKeys $ \(lane, key) ->
+          when (keyJustPressed key keys) . liftIO $ do
+            playHit audio
+            resolved <- readIORef resolvedRef
+            case pressLane now lane chart resolved of
+              Just (i, j, d) -> do
+                modifyIORef' resolvedRef (IntMap.insert i (Hit j d))
+                putStrLn $ "lane " ++ show lane ++ ": " ++ show j ++ " (" ++ show (round (d * 1000) :: Int) ++ " ms)"
+              Nothing -> putStrLn $ "lane " ++ show lane ++ ": no note"
 
-  -- Run
-  runAccessGLFW $ do
-    render
-    mKeys <- lookup @_ @Keys windowEntity
-    case mKeys of
-      Just keys ->
-        if keyJustPressed Key'Escape keys
-          then do
-            liftIO $ do
-              putStrLn "Escape key just pressed, exiting..."
-              hFlush stdout
-            return True
-          else return False
-      Nothing -> return False
+      liftIO $ do
+        resolved <- readIORef resolvedRef
+        forM_ (expired now chart resolved) $ \i -> do
+          modifyIORef' resolvedRef (IntMap.insert i Missed)
+          putStrLn $ "lane " ++ show (noteLane (chart !! i)) ++ ": Miss"
+
+      resolved <- liftIO (readIORef resolvedRef)
+      _ <-
+        system . runQuery $
+          queryMapWith_
+            ( \(NoteRef i) tr ->
+                let n = chart !! i
+                    y = case IntMap.lookup i resolved of
+                      Just (Hit _ _) -> offscreen
+                      _ -> round (judgeY + (noteTime n - now) * speed)
+                 in (tr :: Transform2D) {transformTranslation = V2 (laneX (noteLane n)) y}
+            )
+            (query :: Query IO NoteRef)
+
+      finished <- liftIO (songFinished audio)
+      escape <- case mKeys of
+        Just keys -> pure (keyJustPressed Key'Escape keys)
+        Nothing -> pure False
+      pure (finished || escape)
