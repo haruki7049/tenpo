@@ -13,7 +13,7 @@ module Chart
 where
 
 import Data.IntMap.Strict (IntMap)
-import qualified Data.IntMap.Strict as IntMap
+import Data.IntMap.Strict qualified as IntMap
 import Data.List (minimumBy)
 import Data.Ord (comparing)
 

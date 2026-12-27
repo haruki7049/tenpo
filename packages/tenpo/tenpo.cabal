@@ -1,11 +1,11 @@
-cabal-version: 3.0
-name:          tenpo
-version:       0.1.0.0
-license:       MIT
-author:        haruki7049
-maintainer:    haruki7049@mail.haruki7049.dev
-category:      Game
-build-type:    Simple
+cabal-version:      3.0
+name:               tenpo
+version:            0.1.0.0
+license:            MIT
+author:             haruki7049
+maintainer:         haruki7049@mail.haruki7049.dev
+category:           Game
+build-type:         Simple
 extra-source-files: assets/*.wav
 
 common warnings
@@ -21,6 +21,7 @@ executable tenpo
 
   default-language: GHC2024
   build-depends:
+    , ALUT
     , aztecs
     , aztecs-gl
     , aztecs-glfw
@@ -28,4 +29,3 @@ executable tenpo
     , bytestring
     , containers
     , file-embed
-    , ALUT

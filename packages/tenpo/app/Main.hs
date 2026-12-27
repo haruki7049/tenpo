@@ -25,7 +25,7 @@ import Chart (Note (Note, noteLane, noteTime), Resolution (Hit, Missed), chart, 
 import Control.Monad (forM_, when)
 import Control.Monad.IO.Class (liftIO)
 import Data.IORef (modifyIORef', newIORef, readIORef)
-import qualified Data.IntMap.Strict as IntMap
+import Data.IntMap.Strict qualified as IntMap
 import System.IO (BufferMode (LineBuffering), hSetBuffering, stdout)
 import Prelude hiding (lookup)
 

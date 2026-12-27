@@ -12,7 +12,7 @@ module Audio
 where
 
 import Data.ByteString (ByteString)
-import qualified Data.ByteString.Unsafe as BU
+import Data.ByteString.Unsafe qualified as BU
 import Data.FileEmbed (embedFile)
 import Data.IORef (IORef, atomicModifyIORef', newIORef)
 import Foreign.Ptr (castPtr)
