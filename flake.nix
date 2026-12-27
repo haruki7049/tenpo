@@ -10,14 +10,6 @@
       url = "github:numtide/treefmt-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-
-    # Haskell inputs
-    aztecs.url = "github:haruki7049/aztecs";
-    aztecs.flake = false;
-    aztecs-gl.url = "github:haruki7049/aztecs-gl";
-    aztecs-gl.flake = false;
-    aztecs-glfw.url = "github:haruki7049/aztecs-glfw";
-    aztecs-glfw.flake = false;
   };
 
   outputs =
