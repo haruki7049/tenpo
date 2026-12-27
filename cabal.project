@@ -1,3 +1,3 @@
 packages:
-  ./haskell/tenpo
-  ./haskell/tenpo-shared
+  ./packages/tenpo
+  ./packages/tenpo-shared
