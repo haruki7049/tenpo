@@ -9,6 +9,7 @@ import Control.Monad (forM_, when)
 import Control.Monad.IO.Class (liftIO)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.IntMap.Strict qualified as IntMap
+import Data.Maybe (fromMaybe)
 import System.Environment (getArgs)
 import System.Exit (exitFailure)
 import System.IO (BufferMode (LineBuffering), hPutStrLn, hSetBuffering, stderr, stdout)
@@ -26,8 +27,9 @@ import Tenpo.ECS.GL.D2
 import Tenpo.ECS.GLFW
   ( Key (Key'D, Key'Escape, Key'F, Key'J, Key'K),
     Keys,
-    Window (Window, windowHeight, windowTitle, windowWidth),
+    Window (Window, windowClock, windowHeight, windowTitle, windowWidth),
     keyJustPressed,
+    keyPressTime,
     runAccessGLFW,
   )
 
@@ -73,7 +75,8 @@ game = withAudio bgmBytes $ \audio -> do
           Window
             { windowTitle = "tenpo",
               windowWidth = 800,
-              windowHeight = 600
+              windowHeight = 600,
+              windowClock = songPosition audio
             }
 
     -- Judgement line
@@ -108,7 +111,7 @@ game = withAudio bgmBytes $ \audio -> do
           when (keyJustPressed key keys) . liftIO $ do
             playHit audio
             resolved <- readIORef resolvedRef
-            case pressLane now lane chart resolved of
+            case pressLane (fromMaybe now (keyPressTime key keys)) lane chart resolved of
               Just (i, j, d) -> do
                 modifyIORef' resolvedRef (IntMap.insert i (Hit j d))
                 putStrLn $ "lane " ++ show lane ++ ": " ++ show j ++ " (" ++ show (round (d * 1000) :: Int) ++ " ms)"

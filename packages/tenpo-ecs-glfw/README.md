@@ -31,4 +31,4 @@ main = runAccess_ $ do
 
 - Only one window is supported. Its OpenGL context stays current.
 - The swap interval is set to 1, so the loop is paced by the vertical blank.
-- Key press times are not recorded; a press is seen in the frame in which events were polled.
+- Key presses are stamped with `windowClock` inside the key callback (`keyPressTime`); the frame that reads them is later than the stamp. How precise the stamp is depends on the clock you pass.

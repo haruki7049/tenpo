@@ -17,7 +17,7 @@ import Control.Concurrent (forkIO, threadDelay, yield)
 import Control.Monad (forM_, when)
 import Control.Monad.IO.Class (liftIO)
 import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef, writeIORef)
-import Data.Maybe (mapMaybe)
+import Data.Maybe (fromMaybe, mapMaybe)
 import GHC.Clock (getMonotonicTimeNSec)
 import Stats (Summary (Summary), linearFit, nearestSigned, positiveSteps, summarize)
 import Tenpo.ECS (bundle, runAccess_, spawn)
@@ -31,6 +31,7 @@ import Tenpo.ECS.GLFW
     Window (Window),
     injectKey,
     keyJustPressed,
+    keyPressTime,
     runAccessGLFW,
   )
 import Text.Printf (printf)
@@ -95,7 +96,7 @@ calibrate mode = withAudio metronomeBytes $ \audio -> do
     Manual -> putStrLn "Press D, F, J or K along with each click. Escape ends early."
     Auto -> putStrLn "Auto mode: key events are injected into the window for about 10 s."
   runAccess_ $ do
-    windowEntity <- spawn (bundle (Window "tenpo calibration" 400 200))
+    windowEntity <- spawn (bundle (Window "tenpo calibration" 400 200 (songPosition audio)))
     when (mode == Manual) (liftIO (startSong audio))
     runAccessGLFW $ do
       render
@@ -117,9 +118,10 @@ calibrate mode = withAudio metronomeBytes $ \audio -> do
       let keysToWatch = if mode == Manual then [Key'D, Key'F, Key'J, Key'K] else [Key'D]
       forM_ keysToWatch $ \key ->
         when (isStarted && maybe False (keyJustPressed key) mKeys) . liftIO $ do
-          modifyIORef' presses ((wall, position) :)
-          when (mode == Manual) . forM_ (nearestSigned clickTimes position) $ \delta ->
-            printf "press at %.3f s: %+.1f ms\n" position (delta * 1000)
+          let stamped = fromMaybe position (mKeys >>= keyPressTime key)
+          modifyIORef' presses ((wall, stamped) :)
+          when (mode == Manual) . forM_ (nearestSigned clickTimes stamped) $ \delta ->
+            printf "press at %.3f s: %+.1f ms\n" stamped (delta * 1000)
       finished <- liftIO (songFinished audio)
       pure ((isStarted && finished) || maybe False (keyJustPressed Key'Escape) mKeys)
   recordedFrames <- reverse <$> readIORef frames

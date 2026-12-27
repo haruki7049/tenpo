@@ -11,6 +11,7 @@ module Tenpo.ECS.GLFW
     keyPressed,
     keyJustPressed,
     keyJustUnpressed,
+    keyPressTime,
     Cursor (..),
     Window (..),
     RawWindow (..),
@@ -22,6 +23,8 @@ where
 import Control.Monad (forM_, unless)
 import Control.Monad.IO.Class (MonadIO, liftIO)
 import Data.IORef (IORef, atomicModifyIORef', newIORef)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Vector qualified as V
@@ -36,15 +39,19 @@ import Tenpo.ECS.World.Internal (Access)
 -- | The keys that changed state since the previous frame.
 data KeyStates = KeyStates
   { keysJustPressed :: !(Set GLFW.Key),
-    keysJustUnpressed :: !(Set GLFW.Key)
+    keysJustUnpressed :: !(Set GLFW.Key),
+    -- | When each key in 'keysJustPressed' was pressed, read from the window's
+    -- clock inside the key callback. If a key was pressed more than once since
+    -- the previous frame, this is the earliest time.
+    keysPressTimes :: !(Map GLFW.Key Double)
   }
   deriving (Eq, Show)
 
 instance Semigroup KeyStates where
-  KeyStates p1 u1 <> KeyStates p2 u2 = KeyStates (p1 <> p2) (u1 <> u2)
+  KeyStates p1 u1 t1 <> KeyStates p2 u2 t2 = KeyStates (p1 <> p2) (u1 <> u2) (Map.unionWith min t1 t2)
 
 instance Monoid KeyStates where
-  mempty = KeyStates Set.empty Set.empty
+  mempty = KeyStates Set.empty Set.empty Map.empty
 
 -- | The keyboard state of a window.
 data Keys = Keys
@@ -73,6 +80,12 @@ keyJustPressed key = Set.member key . keysJustPressed . keyStates
 keyJustUnpressed :: GLFW.Key -> Keys -> Bool
 keyJustUnpressed key = Set.member key . keysJustUnpressed . keyStates
 
+-- | When the key was pressed, in the window's clock, if it was pressed since
+-- the previous frame. This is the time the key callback ran, not the time of
+-- the frame that reads it.
+keyPressTime :: GLFW.Key -> Keys -> Maybe Double
+keyPressTime key = Map.lookup key . keysPressTimes . keyStates
+
 -- | The cursor position in the window.
 data Cursor = Cursor
   { cursorX :: !Double,
@@ -86,28 +99,32 @@ instance (Monad m) => Component m Cursor
 data Window = Window
   { windowTitle :: String,
     windowWidth :: Int,
-    windowHeight :: Int
+    windowHeight :: Int,
+    -- | The clock that stamps key presses, in seconds. It runs inside the key
+    -- callback, so it must be cheap. It also runs on the thread that calls
+    -- 'injectKey'.
+    windowClock :: IO Double
   }
-  deriving (Eq, Show)
 
 -- | The created window.
 data RawWindow = RawWindow
   { rawWindowHandle :: GLFW.Window,
-    rawWindowKeyStates :: IORef KeyStates
+    rawWindowKeyStates :: IORef KeyStates,
+    rawWindowClock :: IO Double
   }
 
 instance (MonadIO m) => Component m RawWindow where
   componentOnRemove _ raw = liftIO (GLFW.destroyWindow (rawWindowHandle raw))
 
 instance (MonadIO m) => Component m Window where
-  componentOnInsert e (Window title width height) = do
-    raw <- liftIO (createRawWindow title width height)
+  componentOnInsert e (Window title width height clock) = do
+    raw <- liftIO (createRawWindow title width height clock)
     insertComponent e raw
     insertComponent e (mempty :: Keys)
     insertComponent e (Cursor 0 0)
 
-createRawWindow :: String -> Int -> Int -> IO RawWindow
-createRawWindow title width height = do
+createRawWindow :: String -> Int -> Int -> IO Double -> IO RawWindow
+createRawWindow title width height clock = do
   initialised <- GLFW.init
   unless initialised (ioError (userError "GLFW.init failed"))
   created <- GLFW.createWindow width height title Nothing Nothing
@@ -116,16 +133,25 @@ createRawWindow title width height = do
   -- Wait for the vertical blank, so the loop does not spin.
   GLFW.swapInterval 1
   states <- newIORef mempty
-  GLFW.setKeyCallback window (Just (\_ key _ keyState _ -> recordKey states key keyState))
-  pure (RawWindow window states)
+  GLFW.setKeyCallback window (Just (\_ key _ keyState _ -> recordKey clock states key keyState))
+  pure (RawWindow window states clock)
 
--- | What the key callback does with an event. Atomic, because 'injectKey'
--- may be called from another thread.
-recordKey :: IORef KeyStates -> GLFW.Key -> GLFW.KeyState -> IO ()
-recordKey states key keyState = atomicModifyIORef' states (\s -> (record s, ()))
+-- | What the key callback does with an event. The clock is read first, so the
+-- stamp is as close to the event as the callback can get. Atomic, because
+-- 'injectKey' may be called from another thread.
+recordKey :: IO Double -> IORef KeyStates -> GLFW.Key -> GLFW.KeyState -> IO ()
+recordKey clock states key keyState = do
+  time <- case keyState of
+    GLFW.KeyState'Pressed -> clock
+    _ -> pure 0
+  atomicModifyIORef' states (\s -> (record time s, ()))
   where
-    record s = case keyState of
-      GLFW.KeyState'Pressed -> s {keysJustPressed = Set.insert key (keysJustPressed s)}
+    record time s = case keyState of
+      GLFW.KeyState'Pressed ->
+        s
+          { keysJustPressed = Set.insert key (keysJustPressed s),
+            keysPressTimes = Map.insertWith min key time (keysPressTimes s)
+          }
       GLFW.KeyState'Released -> s {keysJustUnpressed = Set.insert key (keysJustUnpressed s)}
       GLFW.KeyState'Repeating -> s
 
@@ -134,7 +160,7 @@ recordKey states key keyState = atomicModifyIORef' states (\s -> (record s, ()))
 -- system and the compositor are not involved, so this is for tests and
 -- measurements of the code from the callback on. Safe to call from any thread.
 injectKey :: RawWindow -> GLFW.Key -> GLFW.KeyState -> IO ()
-injectKey = recordKey . rawWindowKeyStates
+injectKey raw = recordKey (rawWindowClock raw) (rawWindowKeyStates raw)
 
 -- | Fold what the callbacks collected since the last frame into the entity's
 -- 'Keys' and 'Cursor'.
