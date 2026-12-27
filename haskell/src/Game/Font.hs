@@ -12,7 +12,6 @@ data Cell = Cell
   { cellColumn :: Int,
     cellRow :: Int
   }
-  deriving (Eq, Show)
 
 glyphWidth, glyphSpacing, rows :: Int
 glyphWidth = 5
