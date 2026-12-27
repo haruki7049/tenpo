@@ -4,7 +4,7 @@
 -- rest comes from "Godot.Extension".
 module Extension () where
 
-import Game (tenpo)
+import Game (helloEcho)
 import Godot.Class (registerClass)
 import Godot.Extension (Setup, exportExtension)
 import Godot.Utility (gdPrint)
@@ -12,7 +12,7 @@ import Godot.Variant (Variant (VariantString))
 
 setup :: Setup
 setup version = do
-  unregister <- registerClass (tenpo version)
+  unregister <- registerClass (helloEcho version)
   gdPrint (VariantString "[HASKELL] Registered the HelloEcho class.") []
   pure unregister
 
