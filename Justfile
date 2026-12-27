@@ -2,7 +2,7 @@ src := shell("cabal list-bin tenpo:tenpo-plugin")
 
 # Build the plugin and install it into godot/bin/<os>.
 build: && install-plugin
-    cabal build all
+    cabal build tenpo
 
 # Copy the plugin into godot/bin/linux.
 [linux]
@@ -34,10 +34,6 @@ import: build
     echo 'res://tenpo.gdextension' > ./godot/.godot/extension_list.cfg
     godot --headless --path ./godot --import
 
-# Run the test suite of the pure functions.
-test:
-    cabal test all
-
 # Remove the installed plugin libraries.
 clean:
     rm --force godot/bin/linux/*.so
@@ -45,4 +41,4 @@ clean:
 
 # Watch the plugin and the library with ghcid.
 watch:
-    ghcid --command="cabal repl all --enable-multi-repl --repl-options=-fobject-code"
+    ghcid --command="cabal repl flib:tenpo-plugin lib:tenpo --enable-multi-repl --repl-options=-fobject-code"
