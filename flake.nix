@@ -12,8 +12,12 @@
     };
 
     # Haskell inputs
-    gdext-hs.url = "github:haruki7049/gdext-hs";
-    gdext-hs.flake = false;
+    aztecs.url = "github:haruki7049/aztecs";
+    aztecs.flake = false;
+    aztecs-gl.url = "github:haruki7049/aztecs-gl";
+    aztecs-gl.flake = false;
+    aztecs-glfw.url = "github:haruki7049/aztecs-glfw";
+    aztecs-glfw.flake = false;
   };
 
   outputs =
@@ -84,16 +88,19 @@
 
           haskellProjects.default = {
             basePackages = pkgs.haskell.packages.ghc912;
-            packages.gdext-hs.source = inputs.gdext-hs;
+
+            packages = {
+              aztecs.source = inputs.aztecs;
+              aztecs-gl.source = inputs.aztecs-gl;
+              aztecs-glfw.source = inputs.aztecs-glfw;
+            };
 
             devShell = {
               enable = true;
+              hlsCheck.enable = true;
               hoogle = true;
-
               tools = hp: {
                 hspec-discover = hp.hspec-discover; # Hspec test discover & runner tool
-                hsc2hs = hp.hsc2hs;
-                hlint = hp.hlint;
               };
 
               mkShellArgs = {
