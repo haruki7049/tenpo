@@ -3,7 +3,7 @@
 module Main (main) where
 
 import Audio (bgmBytes, playHit, songFinished, songPosition, startSong, withAudio)
-import Calibrate (calibrate)
+import Calibrate (Mode (Auto, Manual), calibrate)
 import Chart (Note (Note, noteLane, noteTime), Resolution (Hit, Missed), chart, expired, pressLane)
 import Control.Monad (forM_, when)
 import Control.Monad.IO.Class (liftIO)
@@ -59,8 +59,9 @@ main = do
   args <- getArgs
   case args of
     [] -> game
-    ["calibrate"] -> calibrate
-    _ -> hPutStrLn stderr "usage: tenpo [calibrate]" >> exitFailure
+    ["calibrate"] -> calibrate Manual
+    ["calibrate", "--auto"] -> calibrate Auto
+    _ -> hPutStrLn stderr "usage: tenpo [calibrate [--auto]]" >> exitFailure
 
 game :: IO ()
 game = withAudio bgmBytes $ \audio -> do

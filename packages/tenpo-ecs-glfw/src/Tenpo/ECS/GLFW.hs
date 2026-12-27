@@ -5,6 +5,7 @@
 -- date. Only one window is supported: its OpenGL context stays current.
 module Tenpo.ECS.GLFW
   ( GLFW.Key (..),
+    GLFW.KeyState (..),
     Keys (..),
     KeyStates (..),
     keyPressed,
@@ -13,13 +14,14 @@ module Tenpo.ECS.GLFW
     Cursor (..),
     Window (..),
     RawWindow (..),
+    injectKey,
     runAccessGLFW,
   )
 where
 
 import Control.Monad (forM_, unless)
 import Control.Monad.IO.Class (MonadIO, liftIO)
-import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef)
+import Data.IORef (IORef, atomicModifyIORef', newIORef)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Vector qualified as V
@@ -114,12 +116,25 @@ createRawWindow title width height = do
   -- Wait for the vertical blank, so the loop does not spin.
   GLFW.swapInterval 1
   states <- newIORef mempty
-  GLFW.setKeyCallback window (Just (\_ key _ keyState _ -> modifyIORef' states (record key keyState)))
+  GLFW.setKeyCallback window (Just (\_ key _ keyState _ -> recordKey states key keyState))
   pure (RawWindow window states)
+
+-- | What the key callback does with an event. Atomic, because 'injectKey'
+-- may be called from another thread.
+recordKey :: IORef KeyStates -> GLFW.Key -> GLFW.KeyState -> IO ()
+recordKey states key keyState = atomicModifyIORef' states (\s -> (record s, ()))
   where
-    record key GLFW.KeyState'Pressed s = s {keysJustPressed = Set.insert key (keysJustPressed s)}
-    record key GLFW.KeyState'Released s = s {keysJustUnpressed = Set.insert key (keysJustUnpressed s)}
-    record _ _ s = s
+    record s = case keyState of
+      GLFW.KeyState'Pressed -> s {keysJustPressed = Set.insert key (keysJustPressed s)}
+      GLFW.KeyState'Released -> s {keysJustUnpressed = Set.insert key (keysJustUnpressed s)}
+      GLFW.KeyState'Repeating -> s
+
+-- | Deliver a key event to the window as if GLFW had reported it: it takes the
+-- same path as a real event, from the key callback onwards. The operating
+-- system and the compositor are not involved, so this is for tests and
+-- measurements of the code from the callback on. Safe to call from any thread.
+injectKey :: RawWindow -> GLFW.Key -> GLFW.KeyState -> IO ()
+injectKey = recordKey . rawWindowKeyStates
 
 -- | Fold what the callbacks collected since the last frame into the entity's
 -- 'Keys' and 'Cursor'.

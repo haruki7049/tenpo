@@ -4,6 +4,7 @@ module Stats
     summarize,
     nearestSigned,
     positiveSteps,
+    linearFit,
   )
 where
 
@@ -39,3 +40,18 @@ nearestSigned references t = Just (t - closest)
 -- clock that is read often, this is the size of its steps.
 positiveSteps :: [Double] -> [Double]
 positiveSteps xs = [b - a | (a, b) <- zip xs (drop 1 xs), b > a]
+
+-- | Least squares line @y = slope * x + intercept@ through the points.
+-- 'Nothing' for fewer than two distinct @x@ values.
+linearFit :: [(Double, Double)] -> Maybe (Double, Double)
+linearFit points
+  | n < 2 || sxx == 0 = Nothing
+  | otherwise = Just (slope, meanY - slope * meanX)
+  where
+    n = length points
+    meanX = sum (map fst points) / fromIntegral n
+    meanY = sum (map snd points) / fromIntegral n
+    -- Centered sums: the x values can be large (seconds since boot).
+    sxx = sum [(x - meanX) ^ (2 :: Int) | (x, _) <- points]
+    sxy = sum [(x - meanX) * (y - meanY) | (x, y) <- points]
+    slope = sxy / sxx

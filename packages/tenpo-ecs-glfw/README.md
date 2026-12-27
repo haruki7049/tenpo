@@ -25,6 +25,7 @@ main = runAccess_ $ do
   The loop ends when the action returns `True` or the window is asked to close.
 - Input is updated before your action runs, so the action sees the key presses of the same frame.
 - `Keys` has `keyPressed`, `keyJustPressed` and `keyJustUnpressed`. `Key` is re-exported from GLFW-b.
+- `injectKey` hands a key event to the window as if GLFW had reported it (from the key callback onwards), for tests and measurements. It is safe to call from any thread.
 
 ## Limits
 

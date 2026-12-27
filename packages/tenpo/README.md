@@ -30,6 +30,22 @@ A click track plays. Press any lane key along with each click, then read the rep
 The click times are listed in `src/Calibrate.hs`, and `assets/metronome.wav` is generated to match them.
 Escape ends the run early.
 
+### Automatic measurement
+
+The manual numbers include the player's own timing noise. To measure the code from the key callback on, run
+
+```console
+cabal run tenpo -- calibrate --auto
+```
+
+No user is needed. Key events for `d` are handed to the window with `injectKey` (from `tenpo-ecs-glfw`) 40 times at known times. They take the same path as real events, from the key callback onwards. The report compares the recorded times with the sending times:
+
+- Input latency: when a frame saw the press, minus when the event was injected.
+- Audio clock error: the playback position minus a line fitted through all readings.
+- What the game sees: the recorded song position minus the fitted position of the key press.
+
+The operating system and the compositor are not part of this path, so their delay is not measured. It works on every platform GLFW supports and needs no focus or extra tool.
+
 ## How it works
 
 - The playback position of the song (OpenAL `secOffset`) is the game clock. Notes are placed from it, and judged against it.

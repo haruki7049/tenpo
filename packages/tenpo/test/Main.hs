@@ -2,7 +2,7 @@ module Main (main) where
 
 import Chart (Judgement (Good, Great, Perfect), Note (Note), Resolution (Hit, Missed), expired, judgeDelta, pressLane)
 import Data.IntMap.Strict qualified as IntMap
-import Stats (Summary (Summary), nearestSigned, positiveSteps, summarize)
+import Stats (Summary (Summary), linearFit, nearestSigned, positiveSteps, summarize)
 import Test.Hspec (describe, hspec, it, shouldBe)
 
 main :: IO ()
@@ -25,6 +25,13 @@ main = hspec $ do
     it "skips equal consecutive values" $
       positiveSteps [0, 0, 0.5, 0.5, 1.5] `shouldBe` [0.5, 1.0]
 
+  describe "Stats.linearFit" $ do
+    it "finds an exact line" $
+      fmap (\(a, b) -> (round3 a, round3 b)) (linearFit [(100, 203), (101, 205), (103, 209)]) `shouldBe` Just (2, 3)
+    it "needs two distinct x values" $ do
+      linearFit [(1, 1)] `shouldBe` Nothing
+      linearFit [(1, 1), (1, 2)] `shouldBe` Nothing
+
   describe "Chart.judgeDelta" $ do
     it "judges by absolute error" $ do
       judgeDelta 0.03 `shouldBe` Just Perfect
@@ -43,3 +50,5 @@ main = hspec $ do
       expired 1.6 notes (IntMap.fromList [(1, Missed)]) `shouldBe` [0]
   where
     notes = [Note 1.0 0, Note 1.5 1, Note 2.0 0]
+    round3 :: Double -> Double
+    round3 x = fromIntegral (round (x * 1000) :: Int) / 1000

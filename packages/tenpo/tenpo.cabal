@@ -22,15 +22,18 @@ executable tenpo
     Stats
 
   default-language: GHC2024
+  ghc-options:      -threaded -with-rtsopts=-N2
   build-depends:
     , ALUT
     , base
     , bytestring
     , containers
     , file-embed
+    , process
     , tenpo-ecs
     , tenpo-ecs-gl
     , tenpo-ecs-glfw
+    , unix
 
 test-suite tenpo-test
   import:           warnings
