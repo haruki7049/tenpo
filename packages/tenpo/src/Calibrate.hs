@@ -12,7 +12,7 @@
 -- compositor are not part of the path: their delay is not measured.
 module Calibrate (Mode (..), calibrate, clickTimes) where
 
-import Audio (metronomeBytes, songFinished, songPosition, startSong, withAudio)
+import Audio (metronomeBytes, songFinished, songPosition, songPositionRaw, startSong, withAudio)
 import Control.Concurrent (forkIO, threadDelay, yield)
 import Control.Monad (forM_, when)
 import Control.Monad.IO.Class (liftIO)
@@ -88,6 +88,7 @@ injectKeys raw start injections = forM_ autoTimes $ \t -> do
 calibrate :: Mode -> IO ()
 calibrate mode = withAudio metronomeBytes $ \audio -> do
   frames <- newIORef []
+  rawLog <- newIORef []
   presses <- newIORef []
   injections <- newIORef []
   frameCount <- newIORef (0 :: Int)
@@ -113,7 +114,10 @@ calibrate mode = withAudio metronomeBytes $ \audio -> do
           _ <- forkIO (injectKeys raw start injections)
           pure ()
       isStarted <- liftIO (readIORef started)
-      when isStarted . liftIO $ modifyIORef' frames ((wall, position) :)
+      when isStarted . liftIO $ do
+        modifyIORef' frames ((wall, position) :)
+        raw <- songPositionRaw audio
+        modifyIORef' rawLog ((position, raw) :)
       mKeys <- ECS.lookup @_ @Keys windowEntity
       let keysToWatch = if mode == Manual then [Key'D, Key'F, Key'J, Key'K] else [Key'D]
       forM_ keysToWatch $ \key ->
@@ -125,11 +129,13 @@ calibrate mode = withAudio metronomeBytes $ \audio -> do
       finished <- liftIO (songFinished audio)
       pure ((isStarted && finished) || maybe False (keyJustPressed Key'Escape) mKeys)
   recordedFrames <- reverse <$> readIORef frames
+  recordedRaw <- reverse <$> readIORef rawLog
   recordedPresses <- reverse <$> readIORef presses
   recordedInjections <- reverse <$> readIORef injections
   case mode of
     Manual -> reportManual (map snd recordedPresses) recordedFrames
     Auto -> reportAuto recordedInjections recordedPresses recordedFrames
+  reportRaw recordedRaw
 
 reportManual :: [Double] -> [(Double, Double)] -> IO ()
 reportManual presses frames = do
@@ -146,7 +152,7 @@ reportClock :: [(Double, Double)] -> IO ()
 reportClock frames = do
   putStrLn "Frame interval (wall clock):"
   printSummary (summarize (map (* 1000) (positiveSteps (map fst frames))))
-  putStrLn "Audio clock step (distinct consecutive values of the playback position):"
+  putStrLn "Song clock step (distinct consecutive values of the song position):"
   printSummary (summarize (map (* 1000) (positiveSteps (map snd frames))))
 
 -- | @injections@ are the wall times the keys were sent, @presses@ and
@@ -172,3 +178,16 @@ printSummary :: Maybe Summary -> IO ()
 printSummary Nothing = putStrLn "  no data"
 printSummary (Just (Summary n mean sd lo hi)) =
   printf "  n=%d mean=%.2f sd=%.2f min=%.2f max=%.2f (ms)\n" n mean sd lo hi
+
+-- | @readings@ are (song clock, raw audio position) pairs taken together.
+-- Readings where the raw position is 0 (before the audio moves, or after the
+-- song stopped) are left out. The
+-- song clock is built from the raw readings, so the first summary shows how
+-- far it stays from them, and the second what the raw steps are.
+reportRaw :: [(Double, Double)] -> IO ()
+reportRaw allReadings = do
+  let readings = filter ((> 0) . snd) allReadings
+  putStrLn "Song clock minus raw audio position (the mean is 0 by construction, the sd is the raw steps):"
+  printSummary (summarize [(p - r) * 1000 | (p, r) <- readings])
+  putStrLn "Raw audio position step (distinct consecutive values):"
+  printSummary (summarize (map (* 1000) (positiveSteps (map snd readings))))

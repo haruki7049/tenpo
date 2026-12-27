@@ -19,6 +19,7 @@ executable tenpo
     Audio
     Calibrate
     Chart
+    Clock
     Stats
 
   default-language: GHC2024
@@ -42,6 +43,7 @@ test-suite tenpo-test
   hs-source-dirs:   test src
   other-modules:
     Chart
+    Clock
     Stats
 
   default-language: GHC2024

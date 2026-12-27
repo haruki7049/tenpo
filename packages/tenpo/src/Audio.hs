@@ -8,16 +8,19 @@ module Audio
     withAudio,
     startSong,
     songPosition,
+    songPositionRaw,
     songFinished,
     playHit,
   )
 where
 
+import Clock (ClockState, startClock, stepClock)
 import Data.ByteString (ByteString)
 import Data.ByteString.Unsafe qualified as BU
 import Data.FileEmbed (embedFile)
-import Data.IORef (IORef, atomicModifyIORef', newIORef)
+import Data.IORef (IORef, atomicModifyIORef', atomicWriteIORef, newIORef)
 import Foreign.Ptr (castPtr)
+import GHC.Clock (getMonotonicTimeNSec)
 import Sound.ALUT
   ( Buffer,
     MemoryRegion (MemoryRegion),
@@ -45,7 +48,9 @@ data Audio = Audio
   { audioSong :: !Source,
     -- | Round-robin pool, so overlapping hits do not cut each other off.
     audioHits :: [Source],
-    audioNext :: !(IORef Int)
+    audioNext :: !(IORef Int),
+    -- | The song clock, set when the song starts.
+    audioClock :: !(IORef (Maybe ClockState))
   }
 
 -- | Decode an in-memory sound file (the format is detected by ALUT).
@@ -64,14 +69,35 @@ withAudio song act = withProgNameAndArgs runALUT $ \_ _ -> do
   buffer songSrc $= Just bgm
   mapM_ (\s -> buffer s $= Just hit) hitSrcs
   next <- newIORef 0
-  act (Audio songSrc hitSrcs next)
+  clock <- newIORef Nothing
+  act (Audio songSrc hitSrcs next clock)
 
+-- | Start the song and anchor the song clock to the monotonic clock. The
+-- delay between the two does not matter, see "Clock".
 startSong :: Audio -> IO ()
-startSong a = play [audioSong a]
+startSong a = do
+  play [audioSong a]
+  start <- monotonicSeconds
+  atomicWriteIORef (audioClock a) (Just (startClock start))
 
--- | Playback position of the song in seconds. This is the game clock.
+monotonicSeconds :: IO Double
+monotonicSeconds = (/ 1e9) . fromIntegral <$> getMonotonicTimeNSec
+
+-- | Playback position of the song in seconds. This is the game clock. It
+-- follows the audio, but moves smoothly, unlike 'songPositionRaw'. Safe to
+-- call from any thread.
 songPosition :: Audio -> IO Double
-songPosition a = realToFrac <$> get (secOffset (audioSong a))
+songPosition a = do
+  raw <- songPositionRaw a
+  now <- monotonicSeconds
+  atomicModifyIORef' (audioClock a) $ \state -> case state of
+    Nothing -> (Nothing, raw)
+    Just s -> let (s', position) = stepClock raw now s in (Just s', position)
+
+-- | The playback position as OpenAL reports it, in seconds. It moves in steps
+-- of the mixer update, about 5.33 ms.
+songPositionRaw :: Audio -> IO Double
+songPositionRaw a = realToFrac <$> get (secOffset (audioSong a))
 
 songFinished :: Audio -> IO Bool
 songFinished a = (== Stopped) <$> get (sourceState (audioSong a))
