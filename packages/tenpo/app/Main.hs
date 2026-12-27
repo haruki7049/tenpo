@@ -3,9 +3,15 @@
 module Main (main) where
 
 import Audio (playHit, songFinished, songPosition, startSong, withAudio)
-import Aztecs (Component, Parent (Parent), Query, bundle, lookup, query, queryMapWith_, runAccess_, spawn, system)
-import Aztecs.ECS.System (runQuery)
-import Aztecs.GL.D2
+import Chart (Note (Note, noteLane, noteTime), Resolution (Hit, Missed), chart, expired, pressLane)
+import Control.Monad (forM_, when)
+import Control.Monad.IO.Class (liftIO)
+import Data.IORef (modifyIORef', newIORef, readIORef)
+import Data.IntMap.Strict qualified as IntMap
+import System.IO (BufferMode (LineBuffering), hSetBuffering, stdout)
+import Tenpo.ECS (Component, Parent (Parent), Query, bundle, query, queryMapWith_, runAccess_, runQuery, spawn, system)
+import Tenpo.ECS qualified as ECS
+import Tenpo.ECS.GL.D2
   ( Rectangle (Rectangle),
     Transform (transformTranslation),
     Transform2D,
@@ -14,20 +20,13 @@ import Aztecs.GL.D2
     render,
     transform2d,
   )
-import Aztecs.GLFW
+import Tenpo.ECS.GLFW
   ( Key (Key'D, Key'Escape, Key'F, Key'J, Key'K),
     Keys,
     Window (Window, windowHeight, windowTitle, windowWidth),
     keyJustPressed,
     runAccessGLFW,
   )
-import Chart (Note (Note, noteLane, noteTime), Resolution (Hit, Missed), chart, expired, pressLane)
-import Control.Monad (forM_, when)
-import Control.Monad.IO.Class (liftIO)
-import Data.IORef (modifyIORef', newIORef, readIORef)
-import Data.IntMap.Strict qualified as IntMap
-import System.IO (BufferMode (LineBuffering), hSetBuffering, stdout)
-import Prelude hiding (lookup)
 
 -- | Links an entity to its index in the chart.
 newtype NoteRef = NoteRef Int
@@ -91,7 +90,7 @@ main = withAudio $ \audio -> do
       -- The audio playback position is the game clock.
       now <- liftIO (songPosition audio)
 
-      mKeys <- lookup @_ @Keys windowEntity
+      mKeys <- ECS.lookup @_ @Keys windowEntity
       forM_ mKeys $ \keys ->
         forM_ laneKeys $ \(lane, key) ->
           when (keyJustPressed key keys) . liftIO $ do

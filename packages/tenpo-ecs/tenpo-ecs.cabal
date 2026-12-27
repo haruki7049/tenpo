@@ -1,0 +1,50 @@
+cabal-version: 3.0
+name:          tenpo-ecs
+version:       0.1.0.0
+synopsis:      A small Entity-Component-System for the tenpo game
+description:
+  A small Entity-Component-System (ECS). Its API and package layout follow
+  aztecs, but the implementation is original.
+
+license:       MIT
+author:        haruki7049
+maintainer:    haruki7049@mail.haruki7049.dev
+category:      Game Engine
+build-type:    Simple
+
+common warnings
+  ghc-options: -Wall -Wmissing-import-lists
+
+library
+  import:           warnings
+  hs-source-dirs:   src
+  default-language: GHC2024
+  exposed-modules:
+    Tenpo.ECS
+    Tenpo.ECS.Access
+    Tenpo.ECS.Bundle
+    Tenpo.ECS.Component
+    Tenpo.ECS.Core
+    Tenpo.ECS.Entity
+    Tenpo.ECS.Hierarchy
+    Tenpo.ECS.Query
+    Tenpo.ECS.System
+    Tenpo.ECS.World.Internal
+
+  build-depends:
+    , base          >=4.18 && <5
+    , containers
+    , transformers
+    , vector
+
+test-suite tenpo-ecs-test
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  main-is:          Main.hs
+  hs-source-dirs:   test
+  default-language: GHC2024
+  build-depends:
+    , base
+    , containers
+    , hspec
+    , tenpo-ecs

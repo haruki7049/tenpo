@@ -1,0 +1,35 @@
+cabal-version: 3.0
+name:          tenpo-ecs-gl
+version:       0.1.0.0
+synopsis:      OpenGL rendering for tenpo-ecs
+description:
+  OpenGL rendering for tenpo-ecs. The API follows aztecs-gl, but the
+  implementation is original.
+
+license:       MIT
+author:        haruki7049
+maintainer:    haruki7049@mail.haruki7049.dev
+category:      Game Engine
+build-type:    Simple
+
+common warnings
+  ghc-options: -Wall -Wmissing-import-lists
+
+library
+  import:           warnings
+  hs-source-dirs:   src
+  default-language: GHC2024
+  exposed-modules:
+    Tenpo.ECS.GL
+    Tenpo.ECS.GL.D2
+    Tenpo.ECS.GL.D2.Shape
+    Tenpo.ECS.GL.Material
+
+  build-depends:
+    , base                 >=4.18 && <5
+    , GLFW-b               >=3
+    , OpenGL               >=3
+    , tenpo-ecs
+    , tenpo-ecs-glfw
+    , tenpo-ecs-transform
+    , vector

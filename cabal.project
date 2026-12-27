@@ -1,2 +1,6 @@
 packages:
   ./packages/tenpo
+  ./packages/tenpo-ecs
+  ./packages/tenpo-ecs-transform
+  ./packages/tenpo-ecs-gl
+  ./packages/tenpo-ecs-glfw

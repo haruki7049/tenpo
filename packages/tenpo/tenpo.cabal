@@ -9,7 +9,7 @@ build-type:         Simple
 extra-source-files: assets/*.wav
 
 common warnings
-  ghc-options: -Wall
+  ghc-options: -Wall -Wmissing-import-lists
 
 executable tenpo
   import:           warnings
@@ -22,10 +22,10 @@ executable tenpo
   default-language: GHC2024
   build-depends:
     , ALUT
-    , aztecs
-    , aztecs-gl
-    , aztecs-glfw
     , base
     , bytestring
     , containers
     , file-embed
+    , tenpo-ecs
+    , tenpo-ecs-gl
+    , tenpo-ecs-glfw

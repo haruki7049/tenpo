@@ -17,6 +17,22 @@ import Data.FileEmbed (embedFile)
 import Data.IORef (IORef, atomicModifyIORef', newIORef)
 import Foreign.Ptr (castPtr)
 import Sound.ALUT
+  ( Buffer,
+    MemoryRegion (MemoryRegion),
+    SoundDataSource (FileImage),
+    Source,
+    SourceState (Stopped),
+    buffer,
+    createBuffer,
+    genObjectNames,
+    get,
+    play,
+    runALUT,
+    secOffset,
+    sourceState,
+    withProgNameAndArgs,
+    ($=),
+  )
 
 bgmBytes, hitBytes :: ByteString
 bgmBytes = $(embedFile "assets/bgm.wav")

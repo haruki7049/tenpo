@@ -1,0 +1,26 @@
+cabal-version: 3.0
+name:          tenpo-ecs-transform
+version:       0.1.0.0
+synopsis:      Transform components for tenpo-ecs
+description:
+  Transform components for tenpo-ecs. The API follows aztecs-transform, but
+  the implementation is original.
+
+license:       MIT
+author:        haruki7049
+maintainer:    haruki7049@mail.haruki7049.dev
+category:      Game Engine
+build-type:    Simple
+
+common warnings
+  ghc-options: -Wall -Wmissing-import-lists
+
+library
+  import:           warnings
+  hs-source-dirs:   src
+  default-language: GHC2024
+  exposed-modules:  Tenpo.ECS.Transform
+  build-depends:
+    , base       >=4.18 && <5
+    , linear
+    , tenpo-ecs
