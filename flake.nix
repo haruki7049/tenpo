@@ -38,13 +38,25 @@
           ...
         }:
         let
-          GODOT = pkgs.godotPackages_4_5.godot;
-
           nativeBuildInputs = [
-            GODOT # Godot game engine
             pkgs.nil # Nix LSP
-            pkgs.just # Just task runner
           ];
+
+          buildInputs = [
+            pkgs.zlib
+          ]
+          ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+            pkgs.libGL
+            pkgs.libGLU
+            pkgs.libx11
+            pkgs.libxi
+            pkgs.libxrandr
+            pkgs.libxxf86vm
+            pkgs.libxcursor
+            pkgs.libxinerama
+          ];
+
+          TENPO_FINAL_DRV = config.haskellProjects.default.outputs.packages.tenpo.package;
         in
         {
           treefmt = {
@@ -72,17 +84,7 @@
 
           haskellProjects.default = {
             basePackages = pkgs.haskell.packages.ghc912;
-
-            packages.gdext.source = inputs.gdext-hs + /packages/gdext;
-            settings.gdext.extraBuildDepends = [ GODOT ];
-            settings.gdext.custom =
-              drv:
-              drv.overrideAttrs (old: {
-                preBuild = (old.preBuild or "") + ''
-                  export HOME=$(mktemp -d);
-                '';
-              });
-            packages.gdext-codegen.source = inputs.gdext-hs + /packages/gdext-codegen;
+            packages.gdext-hs.source = inputs.gdext-hs;
 
             devShell = {
               enable = true;
@@ -95,10 +97,13 @@
               };
 
               mkShellArgs = {
-                inherit nativeBuildInputs;
+                inherit buildInputs nativeBuildInputs;
               };
             };
           };
+
+          # packages.tenpo and etc are defined via haskell-flake.
+          packages.default = TENPO_FINAL_DRV;
         };
     };
 }
