@@ -17,7 +17,9 @@ executable tenpo
   hs-source-dirs:   app src
   other-modules:
     Audio
+    Calibrate
     Chart
+    Stats
 
   default-language: GHC2024
   build-depends:
@@ -29,3 +31,18 @@ executable tenpo
     , tenpo-ecs
     , tenpo-ecs-gl
     , tenpo-ecs-glfw
+
+test-suite tenpo-test
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  main-is:          Main.hs
+  hs-source-dirs:   test src
+  other-modules:
+    Chart
+    Stats
+
+  default-language: GHC2024
+  build-depends:
+    , base
+    , containers
+    , hspec

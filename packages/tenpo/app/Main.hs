@@ -2,13 +2,16 @@
 
 module Main (main) where
 
-import Audio (playHit, songFinished, songPosition, startSong, withAudio)
+import Audio (bgmBytes, playHit, songFinished, songPosition, startSong, withAudio)
+import Calibrate (calibrate)
 import Chart (Note (Note, noteLane, noteTime), Resolution (Hit, Missed), chart, expired, pressLane)
 import Control.Monad (forM_, when)
 import Control.Monad.IO.Class (liftIO)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.IntMap.Strict qualified as IntMap
-import System.IO (BufferMode (LineBuffering), hSetBuffering, stdout)
+import System.Environment (getArgs)
+import System.Exit (exitFailure)
+import System.IO (BufferMode (LineBuffering), hPutStrLn, hSetBuffering, stderr, stdout)
 import Tenpo.ECS (Component, Parent (Parent), Query, bundle, query, queryMapWith_, runAccess_, runQuery, spawn, system)
 import Tenpo.ECS qualified as ECS
 import Tenpo.ECS.GL.D2
@@ -51,8 +54,16 @@ offscreen :: Int
 offscreen = -200
 
 main :: IO ()
-main = withAudio $ \audio -> do
+main = do
   hSetBuffering stdout LineBuffering
+  args <- getArgs
+  case args of
+    [] -> game
+    ["calibrate"] -> calibrate
+    _ -> hPutStrLn stderr "usage: tenpo [calibrate]" >> exitFailure
+
+game :: IO ()
+game = withAudio bgmBytes $ \audio -> do
   resolvedRef <- newIORef IntMap.empty
   runAccess_ $ do
     windowEntity <-

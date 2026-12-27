@@ -3,6 +3,8 @@
 -- | OpenAL playback with the audio files embedded in the executable.
 module Audio
   ( Audio,
+    bgmBytes,
+    metronomeBytes,
     withAudio,
     startSong,
     songPosition,
@@ -34,8 +36,9 @@ import Sound.ALUT
     ($=),
   )
 
-bgmBytes, hitBytes :: ByteString
+bgmBytes, metronomeBytes, hitBytes :: ByteString
 bgmBytes = $(embedFile "assets/bgm.wav")
+metronomeBytes = $(embedFile "assets/metronome.wav")
 hitBytes = $(embedFile "assets/hit.wav")
 
 data Audio = Audio
@@ -51,10 +54,10 @@ loadBuffer bytes =
   BU.unsafeUseAsCStringLen bytes $ \(p, len) ->
     createBuffer (FileImage (MemoryRegion (castPtr p) (fromIntegral len)))
 
--- | Initialise OpenAL and load the embedded sounds.
-withAudio :: (Audio -> IO a) -> IO a
-withAudio act = withProgNameAndArgs runALUT $ \_ _ -> do
-  bgm <- loadBuffer bgmBytes
+-- | Initialise OpenAL and load the given song and the embedded hit sound.
+withAudio :: ByteString -> (Audio -> IO a) -> IO a
+withAudio song act = withProgNameAndArgs runALUT $ \_ _ -> do
+  bgm <- loadBuffer song
   hit <- loadBuffer hitBytes
   [songSrc] <- genObjectNames 1
   hitSrcs <- genObjectNames 4
