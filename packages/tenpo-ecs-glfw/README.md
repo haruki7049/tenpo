@@ -21,7 +21,7 @@ main = runAccess_ $ do
 ## How it works
 
 - Spawning an entity with a `Window` creates the GLFW window. The same entity then gets a `RawWindow`, `Keys` and `Cursor`.
-- `runAccessGLFW` runs a frame loop: poll events, update `Keys` and `Cursor`, run your action, swap buffers.
+- `runAccessGLFW` polls events about every millisecond. Once per refresh period of the primary monitor (60 Hz if it cannot be read) it runs a frame: update `Keys` and `Cursor`, run your action, swap buffers.
   The loop ends when the action returns `True` or the window is asked to close.
 - Input is updated before your action runs, so the action sees the key presses of the same frame.
 - `Keys` has `keyPressed`, `keyJustPressed` and `keyJustUnpressed`. `Key` is re-exported from GLFW-b.
@@ -30,5 +30,5 @@ main = runAccess_ $ do
 ## Limits
 
 - Only one window is supported. Its OpenGL context stays current.
-- The swap interval is set to 1, so the loop is paced by the vertical blank.
+- Vertical sync is off, because a swap that waits for the vertical blank would keep the loop from polling. Frames follow the refresh rate but not the phase of the display, so tearing is possible. The monitor is always the primary one.
 - Key presses are stamped with `windowClock` inside the key callback (`keyPressTime`); the frame that reads them is later than the stamp. How precise the stamp is depends on the clock you pass.

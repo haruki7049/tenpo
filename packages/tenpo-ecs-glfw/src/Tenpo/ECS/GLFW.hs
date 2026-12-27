@@ -20,6 +20,7 @@ module Tenpo.ECS.GLFW
   )
 where
 
+import Control.Concurrent (threadDelay)
 import Control.Monad (forM_, unless)
 import Control.Monad.IO.Class (MonadIO, liftIO)
 import Data.IORef (IORef, atomicModifyIORef', newIORef)
@@ -28,6 +29,7 @@ import Data.Map.Strict qualified as Map
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Vector qualified as V
+import GHC.Clock (getMonotonicTimeNSec)
 import Graphics.UI.GLFW qualified as GLFW
 import Tenpo.ECS.Access (system)
 import Tenpo.ECS.Component (Component (componentOnInsert, componentOnRemove), insertComponent, lookupComponent)
@@ -130,8 +132,9 @@ createRawWindow title width height clock = do
   created <- GLFW.createWindow width height title Nothing Nothing
   window <- maybe (ioError (userError "GLFW.createWindow failed")) pure created
   GLFW.makeContextCurrent (Just window)
-  -- Wait for the vertical blank, so the loop does not spin.
-  GLFW.swapInterval 1
+  -- Vertical sync stays off: a swap that waits for the vertical blank would
+  -- keep runAccessGLFW from polling events. It paces the frames itself.
+  GLFW.swapInterval 0
   states <- newIORef mempty
   GLFW.setKeyCallback window (Just (\_ key _ keyState _ -> recordKey clock states key keyState))
   pure (RawWindow window states clock)
@@ -179,18 +182,55 @@ updateInput (e, raw) = do
   (x, y) <- liftIO (GLFW.getCursorPos (rawWindowHandle raw))
   insertComponent e (Cursor x y)
 
--- | Run a frame loop. Each frame polls events, updates 'Keys' and 'Cursor',
--- runs the action, then swaps buffers. The loop ends when the action returns
--- 'True' or a window is asked to close.
+-- | Run a frame loop. Events are polled about every millisecond, so the key
+-- callback stamps a press soon after it happens. A frame runs once per refresh
+-- period of the primary monitor (60 Hz if it cannot be read): it updates
+-- 'Keys' and 'Cursor', runs the action, then swaps buffers. The loop ends when
+-- the action returns 'True' or a window is asked to close.
+--
+-- Vertical sync is off, because a swap that waits for the vertical blank would
+-- keep the loop from polling. The frames follow the refresh rate but not the
+-- phase of the display, so tearing is possible.
 --
 -- Because the input is updated before the action runs, the action sees the
 -- presses of the same frame.
 runAccessGLFW :: (MonadIO m) => Access m Bool -> Access m ()
 runAccessGLFW action = do
-  liftIO GLFW.pollEvents
-  windows <- V.toList <$> system (runQuery ((,) <$> entity <*> query))
-  forM_ windows updateInput
-  done <- action
-  closing <- liftIO (or <$> mapM (GLFW.windowShouldClose . rawWindowHandle . snd) windows)
-  liftIO (forM_ windows (GLFW.swapBuffers . rawWindowHandle . snd))
-  unless (done || closing) (runAccessGLFW action)
+  period <- liftIO framePeriod
+  first <- liftIO monotonicSeconds
+  loop period first
+  where
+    loop period deadline = do
+      liftIO GLFW.pollEvents
+      now <- liftIO monotonicSeconds
+      if now < deadline
+        then do
+          liftIO (threadDelay (pollMicroseconds (deadline - now)))
+          loop period deadline
+        else do
+          windows <- V.toList <$> system (runQuery ((,) <$> entity <*> query))
+          forM_ windows updateInput
+          done <- action
+          closing <- liftIO (or <$> mapM (GLFW.windowShouldClose . rawWindowHandle . snd) windows)
+          liftIO (forM_ windows (GLFW.swapBuffers . rawWindowHandle . snd))
+          after <- liftIO monotonicSeconds
+          -- After an overrun, start again from now instead of catching up.
+          unless (done || closing) (loop period (max (deadline + period) after))
+
+-- | How long to sleep before polling again: at most 1 ms, and not past the
+-- deadline.
+pollMicroseconds :: Double -> Int
+pollMicroseconds remaining = max 0 (min 1000 (floor (remaining * 1e6)))
+
+-- | The time of one frame, from the refresh rate of the primary monitor.
+framePeriod :: IO Double
+framePeriod = do
+  monitor <- GLFW.getPrimaryMonitor
+  mode <- maybe (pure Nothing) GLFW.getVideoMode monitor
+  pure (1 / fromIntegral (maybe fallbackRate rateOf mode))
+  where
+    rateOf m = if GLFW.videoModeRefreshRate m > 0 then GLFW.videoModeRefreshRate m else fallbackRate
+    fallbackRate = 60 :: Int
+
+monotonicSeconds :: IO Double
+monotonicSeconds = (/ 1e9) . fromIntegral <$> getMonotonicTimeNSec
