@@ -95,7 +95,6 @@
 
             devShell = {
               enable = true;
-              hlsCheck.enable = true;
               hoogle = true;
               tools = hp: {
                 hspec-discover = hp.hspec-discover; # Hspec test discover & runner tool
