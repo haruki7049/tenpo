@@ -1,12 +1,14 @@
 module Main (main) where
 
 import Control.Monad.IO.Class (liftIO)
-import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
+import Data.IORef (IORef, atomicModifyIORef', atomicWriteIORef, newIORef, readIORef)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
-import Tenpo.ECS (runAccess_)
+import Tenpo.ECS (Access, runAccess_, spawn)
+import Tenpo.ECS qualified as ECS
 import Tenpo.ECS.GLFW
-  ( Key (Key'A, Key'D),
+  ( Cursor (Cursor),
+    Key (Key'A, Key'D),
     KeyState (KeyState'Pressed, KeyState'Released, KeyState'Repeating),
     KeyStates (KeyStates, keysJustPressed, keysJustUnpressed, keysPressTimes),
     Keys (Keys, keyStates, keysPressed),
@@ -24,6 +26,7 @@ import Tenpo.ECS.GLFW
     keyPressTime,
     keyPressed,
     runAccessGLFW,
+    updateInput,
   )
 import Test.Hspec (describe, hspec, it, shouldBe)
 
@@ -128,5 +131,86 @@ main = hspec $ do
         n <- liftIO (atomicModifyIORef' frames (\k -> (k + 1, k + 1)))
         pure (n >= 3)
       readIORef frames `shouldBe'` 3
+  describe "updateInput" $ do
+    it "makes a pressed key held and just pressed, with its press time" $ do
+      (raw, _) <- fakeWindow
+      keys <- runAccess_ $ do
+        e <- spawn mempty
+        liftIO (injectKey raw Key'D KeyState'Pressed)
+        updateInput (e, raw)
+        ECS.lookup e :: Access IO (Maybe Keys)
+      fmap (keyPressed Key'D) keys `shouldBe` Just True
+      fmap (keyJustPressed Key'D) keys `shouldBe` Just True
+      (keys >>= keyPressTime Key'D) `shouldBe` Just 1
+
+    it "keeps a key held in the next frame, but no longer just pressed" $ do
+      (raw, _) <- fakeWindow
+      keys <- runAccess_ $ do
+        e <- spawn mempty
+        liftIO (injectKey raw Key'D KeyState'Pressed)
+        updateInput (e, raw)
+        updateInput (e, raw)
+        ECS.lookup e :: Access IO (Maybe Keys)
+      fmap (keyPressed Key'D) keys `shouldBe` Just True
+      fmap (keyJustPressed Key'D) keys `shouldBe` Just False
+      (keys >>= keyPressTime Key'D) `shouldBe` Nothing
+
+    it "releases a held key, and reports the release for one frame" $ do
+      (raw, _) <- fakeWindow
+      (released, later) <- runAccess_ $ do
+        e <- spawn mempty
+        liftIO (injectKey raw Key'D KeyState'Pressed)
+        updateInput (e, raw)
+        liftIO (injectKey raw Key'D KeyState'Released)
+        updateInput (e, raw)
+        released <- ECS.lookup e :: Access IO (Maybe Keys)
+        updateInput (e, raw)
+        later <- ECS.lookup e :: Access IO (Maybe Keys)
+        pure (released, later)
+      fmap (keyPressed Key'D) released `shouldBe` Just False
+      fmap (keyJustUnpressed Key'D) released `shouldBe` Just True
+      fmap (keyJustUnpressed Key'D) later `shouldBe` Just False
+
+    it "reports a key that is pressed and released within one frame, but does not hold it" $ do
+      (raw, _) <- fakeWindow
+      keys <- runAccess_ $ do
+        e <- spawn mempty
+        liftIO (injectKey raw Key'D KeyState'Pressed)
+        liftIO (injectKey raw Key'D KeyState'Released)
+        updateInput (e, raw)
+        ECS.lookup e :: Access IO (Maybe Keys)
+      fmap (keyJustPressed Key'D) keys `shouldBe` Just True
+      fmap (keyJustUnpressed Key'D) keys `shouldBe` Just True
+      fmap (keyPressed Key'D) keys `shouldBe` Just False
+
+    it "keeps other keys held when one is released" $ do
+      (raw, _) <- fakeWindow
+      keys <- runAccess_ $ do
+        e <- spawn mempty
+        liftIO (injectKey raw Key'A KeyState'Pressed)
+        liftIO (injectKey raw Key'D KeyState'Pressed)
+        updateInput (e, raw)
+        liftIO (injectKey raw Key'D KeyState'Released)
+        updateInput (e, raw)
+        ECS.lookup e :: Access IO (Maybe Keys)
+      fmap (keyPressed Key'A) keys `shouldBe` Just True
+      fmap (keyPressed Key'D) keys `shouldBe` Just False
+
+    it "empties what the callbacks collected" $ do
+      (raw, states) <- fakeWindow
+      runAccess_ $ do
+        e <- spawn mempty
+        liftIO (injectKey raw Key'D KeyState'Pressed)
+        updateInput (e, raw)
+      readIORef states `shouldBe'` mempty
+
+    it "copies the cursor position the callback kept" $ do
+      (raw, _) <- fakeWindow
+      cursor <- runAccess_ $ do
+        e <- spawn mempty
+        liftIO (atomicWriteIORef (rawWindowCursor raw) (12.5, 7))
+        updateInput (e, raw)
+        ECS.lookup e :: Access IO (Maybe Cursor)
+      cursor `shouldBe` Just (Cursor 12.5 7)
   where
     shouldBe' action expected = action >>= (`shouldBe` expected)

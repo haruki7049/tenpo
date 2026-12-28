@@ -27,6 +27,7 @@ module Tenpo.ECS.GLFW
     Window (..),
     RawWindow (..),
     injectKey,
+    updateInput,
     withGLFW,
     runAccessGLFW,
   )
