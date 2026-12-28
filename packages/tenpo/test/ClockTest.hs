@@ -1,6 +1,8 @@
 module ClockTest (test_clockStepClock, test_theChartPlayedAgainstTheSongClock) where
 
-import Chart (Judgement (Perfect), Note (Note, noteTime), Resolution (Hit), chart, expired, pressLane)
+import Assets (defaultChart)
+import Chart (Judgement (Perfect), Note (Note, noteTime), Resolution (Hit), expired, pressLane)
+import ChartFile (ChartFile (chartNotes))
 import Clock (startClock, stepClock)
 import Data.IntMap.Strict qualified as IntMap
 import Test.Tasty (TestTree, testGroup)
@@ -61,3 +63,7 @@ simulate n = go (startClock 100) (map frame [1 .. n])
 -- | The element that has the smallest key.
 minimumOn :: (Ord b) => (a -> b) -> [a] -> a
 minimumOn key = foldr1 (\a b -> if key a <= key b then a else b)
+
+-- | The notes of the chart that the game plays by default.
+chart :: [Note]
+chart = chartNotes defaultChart

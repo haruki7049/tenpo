@@ -4,9 +4,11 @@
 module Assets
   ( fontBytes,
     fontLicense,
+    defaultChart,
   )
 where
 
+import ChartFile (ChartFile, parseChart)
 import Data.ByteString (ByteString)
 import Data.FileEmbed (embedFile)
 
@@ -19,3 +21,8 @@ fontBytes = $(embedFile "assets/MPLUS2-Regular.ttf")
 -- @tenpo license@.
 fontLicense :: ByteString
 fontLicense = $(embedFile "assets/OFL.txt")
+
+-- | The chart that is played when no chart file is given
+-- (@assets/chart.json@). A test checks that it is valid.
+defaultChart :: ChartFile
+defaultChart = either error id (parseChart $(embedFile "assets/chart.json"))

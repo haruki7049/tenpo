@@ -1,0 +1,19 @@
+{
+  "comment": "The default chart: ten notes, one every beat at 120 BPM, alternating between the two lanes.",
+  "title": "Prototype",
+  "bpm": 120,
+  "offset": 1.5,
+  "lanes": 2,
+  "notes": [
+    { "beat": 0, "lane": 0 },
+    { "beat": 1, "lane": 1 },
+    { "beat": 2, "lane": 0 },
+    { "beat": 3, "lane": 1 },
+    { "beat": 4, "lane": 0 },
+    { "beat": 5, "lane": 1 },
+    { "beat": 6, "lane": 0 },
+    { "beat": 7, "lane": 1 },
+    { "beat": 8, "lane": 0 },
+    { "beat": 9, "lane": 1 }
+  ]
+}

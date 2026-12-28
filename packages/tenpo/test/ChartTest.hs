@@ -10,13 +10,13 @@ module ChartTest
   )
 where
 
+import Assets (defaultChart)
 import Chart
   ( Judgement (Good, Great, Perfect),
     Note (Note, noteLane, noteTime),
     Resolution (Hit, Missed),
     Score (Score),
     applyResolution,
-    chart,
     expired,
     fadeAlpha,
     initialScore,
@@ -25,6 +25,7 @@ import Chart
     resolutionLabel,
     resolutionPoints,
   )
+import ChartFile (ChartFile (chartNotes))
 import Data.IntMap.Strict qualified as IntMap
 import Data.Maybe (isJust)
 import Test.Tasty (TestTree, testGroup)
@@ -77,7 +78,7 @@ test_chartJudgeDeltaEdges =
 test_chartChart :: TestTree
 test_chartChart =
   testGroup
-    "Chart.chart"
+    "the default chart"
     [ testCase "has its notes in time order" $
         and (zipWith (<) (map noteTime chart) (drop 1 (map noteTime chart))) @?= True,
       testCase "uses only the two lanes, and both of them" $ do
@@ -151,3 +152,7 @@ test_chartScore =
         fadeAlpha 11 10 @?= 0
         fadeAlpha 9.9 10 @?= 1
     ]
+
+-- | The notes of the chart that the game plays by default.
+chart :: [Note]
+chart = chartNotes defaultChart
