@@ -84,7 +84,7 @@ instance Semigroup Keys where
 instance Monoid Keys where
   mempty = Keys Set.empty mempty
 
-instance (Monad m) => Component m Keys
+instance (MonadIO m) => Component m Keys
 
 -- | Is the key held down?
 keyPressed :: GLFW.Key -> Keys -> Bool
@@ -111,7 +111,7 @@ data Cursor = Cursor
   }
   deriving (Eq, Show)
 
-instance (Monad m) => Component m Cursor
+instance (MonadIO m) => Component m Cursor
 
 -- | A window to create.
 data Window = Window
@@ -248,6 +248,7 @@ injectKey raw = recordKey (rawWindowClock raw) (rawWindowKeyStates raw)
 
 -- | Fold what the callbacks collected since the last frame into the entity's
 -- 'Keys' and 'Cursor'.
+{-# INLINEABLE updateInput #-}
 updateInput :: (MonadIO m) => (EntityID, RawWindow) -> Access m ()
 updateInput (e, raw) = do
   collected <- liftIO (atomicModifyIORef' (rawWindowKeyStates raw) (mempty,))
@@ -271,6 +272,7 @@ updateInput (e, raw) = do
 -- The input is collected by the main thread meanwhile, and a press carries the
 -- time at which its key callback ran ('keyPressTime'), not the time of the
 -- frame. The action sees the presses collected up to the start of its frame.
+{-# INLINEABLE runAccessGLFW #-}
 runAccessGLFW :: (MonadIO m) => Access m Bool -> Access m ()
 runAccessGLFW action = do
   windows <- V.toList <$> system (runQuery ((,) <$> entity <*> query))

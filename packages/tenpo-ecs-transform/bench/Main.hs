@@ -12,7 +12,7 @@ import Tenpo.ECS.Transform
     composeTransform2D,
     globalTransform2D,
   )
-import Tenpo.ECS.World.Internal (World, emptyWorld)
+import Tenpo.ECS.World.Internal (World, newWorld)
 import Test.Tasty.Bench (Benchmark, bench, bgroup, defaultMain, env, whnf, whnfIO)
 
 -- | A chain of entities, each the child of the one before. The last is the
@@ -27,7 +27,8 @@ instance NFData Chain where
 -- | A chain of the given depth: the root has no parent.
 chain :: Int -> IO Chain
 chain depth = do
-  (leaf, world) <- runAccess build emptyWorld
+  world <- newWorld
+  leaf <- runAccess build world
   pure (Chain world leaf)
   where
     build = do
@@ -54,5 +55,5 @@ globalAt :: Int -> Benchmark
 globalAt depth = env (chain depth) $ \fixture ->
   bench ("depth " ++ show depth) . whnfIO $ do
     let Chain world leaf = fixture
-    (result, _) <- runAccess (globalTransform2D leaf) world
+    result <- runAccess (globalTransform2D leaf) world
     pure $! checksum result

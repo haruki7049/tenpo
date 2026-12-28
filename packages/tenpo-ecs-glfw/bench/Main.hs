@@ -21,7 +21,7 @@ import Tenpo.ECS.GLFW
     injectKey,
     updateInput,
   )
-import Tenpo.ECS.World.Internal (World, emptyWorld)
+import Tenpo.ECS.World.Internal (World, newWorld)
 import Test.Tasty.Bench (bench, bgroup, defaultMain, env, whnfIO)
 
 -- | A window without a GLFW window behind it. 'injectKey' and 'updateInput'
@@ -53,7 +53,8 @@ instance NFData Fixture where
 setup :: IO Fixture
 setup = do
   raw <- fakeWindow
-  (e, world) <- runAccess (spawn mempty) emptyWorld
+  world <- newWorld
+  e <- runAccess (spawn mempty) world
   pure (Fixture raw world e)
 
 lanes :: [Key]
@@ -67,10 +68,10 @@ main =
          in bgroup
               "input"
               [ bench "injectKey" . whnfIO $ injectKey raw Key'D KeyState'Pressed,
-                bench "updateInput, no events" . whnfIO $ fst <$> runAccess (updateInput (e, raw)) world,
+                bench "updateInput, no events" . whnfIO $ runAccess (updateInput (e, raw)) world,
                 bench "updateInput, four keys pressed and released" . whnfIO $ do
                   forM_ lanes $ \k -> injectKey raw k KeyState'Pressed
                   forM_ lanes $ \k -> injectKey raw k KeyState'Released
-                  fst <$> runAccess (updateInput (e, raw)) world
+                  runAccess (updateInput (e, raw)) world
               ]
     ]

@@ -7,7 +7,7 @@ import Audio (bgmBytes, playHit, songFinished, songPosition, startSong, withAudi
 import Calibrate (Mode (Auto, Manual), calibrate)
 import Chart (Note (Note, noteLane, noteTime), Resolution (Hit, Missed), chart, expired, pressLane)
 import Control.Monad (forM_, when)
-import Control.Monad.IO.Class (liftIO)
+import Control.Monad.IO.Class (MonadIO, liftIO)
 import Data.ByteString.Char8 qualified as BC
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.IntMap.Strict qualified as IntMap
@@ -42,7 +42,7 @@ import Tenpo.ECS.GLFW
 -- | Links an entity to its index in the chart.
 newtype NoteRef = NoteRef Int
 
-instance (Monad m) => Component m NoteRef
+instance (MonadIO m) => Component m NoteRef
 
 laneKeys :: [(Int, Key)]
 laneKeys = [(0, Key'D), (1, Key'F), (2, Key'J), (3, Key'K)]
