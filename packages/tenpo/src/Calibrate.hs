@@ -24,7 +24,7 @@ import Tenpo.ECS (bundle, runAccess_, spawn)
 import Tenpo.ECS qualified as ECS
 import Tenpo.ECS.GL.D2 (render)
 import Tenpo.ECS.GLFW
-  ( Key (Key'D, Key'Escape, Key'F, Key'J, Key'K),
+  ( Key (Key'Escape, Key'F, Key'J),
     KeyState (KeyState'Pressed, KeyState'Released),
     Keys,
     RawWindow,
@@ -80,10 +80,10 @@ injectKeys raw start injections = forM_ autoTimes $ \t -> do
   let deadline = start + t
   sleepUntil deadline
   wall <- nowSeconds
-  injectKey raw Key'D KeyState'Pressed
+  injectKey raw Key'F KeyState'Pressed
   modifyIORef' injections (wall :)
   threadDelay 30000
-  injectKey raw Key'D KeyState'Released
+  injectKey raw Key'F KeyState'Released
 
 calibrate :: Mode -> IO ()
 calibrate mode = withAudio metronomeBytes $ \audio -> do
@@ -94,7 +94,7 @@ calibrate mode = withAudio metronomeBytes $ \audio -> do
   frameCount <- newIORef (0 :: Int)
   started <- newIORef (mode == Manual)
   case mode of
-    Manual -> putStrLn "Press D, F, J or K along with each click. Escape ends early."
+    Manual -> putStrLn "Press F or J along with each click. Escape ends early."
     Auto -> putStrLn "Auto mode: key events are injected into the window for about 10 s."
   runAccess_ $ do
     windowEntity <- spawn (bundle (Window "tenpo calibration" 400 200 (songPosition audio)))
@@ -119,7 +119,7 @@ calibrate mode = withAudio metronomeBytes $ \audio -> do
         raw <- songPositionRaw audio
         modifyIORef' rawLog ((position, raw) :)
       mKeys <- ECS.lookup @_ @Keys windowEntity
-      let keysToWatch = if mode == Manual then [Key'D, Key'F, Key'J, Key'K] else [Key'D]
+      let keysToWatch = if mode == Manual then [Key'F, Key'J] else [Key'F]
       forM_ keysToWatch $ \key ->
         when (isStarted && maybe False (keyJustPressed key) mKeys) . liftIO $ do
           let stamped = fromMaybe position (mKeys >>= keyPressTime key)

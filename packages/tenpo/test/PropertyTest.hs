@@ -38,7 +38,7 @@ test_properties =
           judgeDelta a == judgeDelta (negate a)
             && (abs a > abs b || rank (judgeDelta a) <= rank (judgeDelta b)),
       testProperty "pressLane returns the closest unresolved note of the lane inside the window" $
-        forAll genNotes $ \ns -> forAll genDelta $ \offset -> forAll (choose (0, 3)) $ \lane ->
+        forAll genNotes $ \ns -> forAll genDelta $ \offset -> forAll (choose (0, 1)) $ \lane ->
           let now = 5 + offset
            in case pressLane now lane ns IntMap.empty of
                 Nothing -> null [() | Note t l <- ns, l == lane, isJust (judgeDelta (now - t))]
@@ -71,7 +71,7 @@ genDelta = (/ 1000) . fromIntegral <$> choose (-250, 250 :: Int)
 genNotes :: Gen [Note]
 genNotes = do
   n <- choose (1, 12)
-  vectorOf n (Note . (\k -> 5 + fromIntegral k / 1000) <$> choose (-400, 400 :: Int) <*> choose (0, 3))
+  vectorOf n (Note . (\k -> 5 + fromIntegral k / 1000) <$> choose (-400, 400 :: Int) <*> choose (0, 1))
 
 rank :: Maybe Judgement -> Int
 rank (Just Perfect) = 0

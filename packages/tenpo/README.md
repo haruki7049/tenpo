@@ -10,7 +10,7 @@ nix develop
 cabal run tenpo
 ```
 
-- Keys: `D`, `F`, `J` and `K`, one per lane. `Escape` quits.
+- Keys: `F` and `J`, one per lane. `Escape` quits.
 - The notes fall onto the white judgement line. Each key press plays a hit sound and is judged against the closest note of its lane.
 - Judgements are printed to the console: Perfect within 40 ms, Great within 80 ms, Good within 120 ms. A note that passes the window is a Miss.
 - The game ends when the song ends.

@@ -65,9 +65,9 @@ test_chartChart =
     "Chart.chart"
     [ testCase "has its notes in time order" $
         and (zipWith (<) (map noteTime chart) (drop 1 (map noteTime chart))) @?= True,
-      testCase "uses only the four lanes, and all of them" $ do
-        all (\n -> noteLane n >= 0 && noteLane n <= 3) chart @?= True
-        [l | l <- [0 .. 3], any ((== l) . noteLane) chart] @?= [0 .. 3]
+      testCase "uses only the two lanes, and both of them" $ do
+        all (\n -> noteLane n >= 0 && noteLane n <= 1) chart @?= True
+        [l | l <- [0 .. 1], any ((== l) . noteLane) chart] @?= [0 .. 1]
     ]
 
 test_chartPressLaneMore :: TestTree
