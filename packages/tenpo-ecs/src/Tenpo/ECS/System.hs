@@ -16,10 +16,9 @@ import Control.Monad.IO.Class (MonadIO)
 import Control.Monad.Trans.Class (lift)
 import Data.Foldable (traverse_)
 import Data.IntMap.Strict qualified as IntMap
-import Data.IntSet (IntSet)
 import Data.IntSet qualified as IntSet
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes)
+import Data.Maybe (catMaybes, fromMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Typeable (TypeRep)
@@ -38,19 +37,17 @@ newtype System m a = System {runSystem :: Access m a}
 -- @without@ type.
 candidates :: World m -> Set TypeRep -> QueryFilter -> [EntityID]
 candidates world needs (QueryFilter required excluded) =
-  map EntityID (IntSet.toAscList (base `IntSet.difference` IntSet.unions (map keysOf (Set.toList excluded))))
+  map EntityID $ case Set.toList (needs <> required) of
+    [] -> IntSet.toAscList (worldEntities world `IntSet.difference` IntSet.unions (map keysOf (Set.toList excluded)))
+    types -> IntMap.keys (foldl' IntMap.difference (foldr1 (IntMap.intersectionWith const) (map storeOf types)) (map storeOf (Set.toList excluded)))
   where
-    keysOf t = maybe IntSet.empty IntMap.keysSet (Map.lookup t (worldStores world))
-    types = Set.toList (needs <> required)
-    base :: IntSet
-    base = case types of
-      [] -> worldEntities world
-      _ -> foldr1 IntSet.intersection (map keysOf types)
+    storeOf t = fromMaybe IntMap.empty (Map.lookup t (worldStores world))
+    keysOf t = IntMap.keysSet (storeOf t)
 
 evaluate :: (Monad m) => Query m a -> QueryFilter -> Access m [(a, Access m ())]
 evaluate q f = do
   world <- getWorld
-  catMaybes <$> traverse (lift . queryRun q world) (candidates world (queryNeeds q) f)
+  lift (catMaybes <$> traverse (queryRun q world) (candidates world (queryNeeds q) f))
 
 -- | Match all entities, applying the writes of the query.
 runQuery :: (Monad m) => Query m a -> System m (Vector a)
