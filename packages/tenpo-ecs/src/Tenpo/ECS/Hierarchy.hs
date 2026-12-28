@@ -4,18 +4,18 @@
 module Tenpo.ECS.Hierarchy (Parent (..), Children (..)) where
 
 import Control.Monad.IO.Class (MonadIO)
-import Data.Set (Set)
-import Data.Set qualified as Set
+import Data.IntSet (IntSet)
+import Data.IntSet qualified as IntSet
 import Tenpo.ECS.Component (Component (componentOnChange, componentOnInsert, componentOnRemove), insertComponent, lookupComponent)
-import Tenpo.ECS.Entity (EntityID)
+import Tenpo.ECS.Entity (EntityID (EntityID))
 import Tenpo.ECS.World.Internal (Access)
 
 -- | The parent of an entity.
 newtype Parent = Parent {unParent :: EntityID}
   deriving (Eq, Show)
 
--- | The children of an entity. Maintained through 'Parent'.
-newtype Children = Children {unChildren :: Set EntityID}
+-- | The ids of the children of an entity. Maintained through 'Parent'.
+newtype Children = Children {unChildren :: IntSet}
   deriving (Eq, Show)
 
 instance (MonadIO m) => Component m Parent where
@@ -30,14 +30,14 @@ instance (MonadIO m) => Component m Children
 
 {-# INLINEABLE addChild #-}
 addChild :: (MonadIO m) => EntityID -> EntityID -> Access m ()
-addChild parent child = do
+addChild parent (EntityID child) = do
   existing <- lookupComponent parent
-  insertComponent parent (Children (Set.insert child (maybe Set.empty unChildren existing)))
+  insertComponent parent (Children (IntSet.insert child (maybe IntSet.empty unChildren existing)))
 
 {-# INLINEABLE removeChild #-}
 removeChild :: (MonadIO m) => EntityID -> EntityID -> Access m ()
-removeChild parent child = do
+removeChild parent (EntityID child) = do
   existing <- lookupComponent parent
   case existing of
     Nothing -> pure ()
-    Just (Children children) -> insertComponent parent (Children (Set.delete child children))
+    Just (Children children) -> insertComponent parent (Children (IntSet.delete child children))
