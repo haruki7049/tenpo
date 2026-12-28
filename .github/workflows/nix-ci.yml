@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   run-nix-flake-check:
-    name: Nix (${{ matrix.os }})
+    name: Run "nix flake check" (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
 
     permissions:
@@ -32,7 +32,7 @@ jobs:
         run: nix flake check --print-build-logs
 
   run-nix-build:
-    name: Nix (${{ matrix.os }})
+    name: Run "nix build" (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
 
     permissions:
