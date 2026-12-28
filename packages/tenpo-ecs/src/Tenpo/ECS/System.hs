@@ -15,12 +15,13 @@ where
 import Control.Monad (filterM)
 import Control.Monad.IO.Class (MonadIO (liftIO))
 import Control.Monad.Trans.Class (lift)
+import Data.Coerce (coerce)
 import Data.Foldable (traverse_)
 import Data.IORef (readIORef)
 import Data.IntSet qualified as IntSet
 import Data.List (minimumBy)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes, mapMaybe)
+import Data.Maybe (mapMaybe)
 import Data.Ord (comparing)
 import Data.Set (Set)
 import Data.Set qualified as Set
@@ -44,15 +45,33 @@ candidates world needs (QueryFilter required excluded) = do
   stores <- readIORef (worldStores world)
   let storeOf t = Map.lookup t stores
       excludedStores = mapMaybe storeOf (Set.toList excluded)
-      notExcluded i = and <$> traverse (\s -> not <$> anyMember s i) excludedStores
+      -- Whether the entity is in none of the excluded stores and all of the
+      -- needed ones.
+      passes needed i = inAll needed i >>= \ok -> if ok then notInAny excludedStores i else pure False
   ids <- case traverse storeOf (Set.toList (needs <> required)) of
     Nothing -> pure []
-    Just [] -> IntSet.toAscList <$> readIORef (worldEntities world)
+    Just [] -> do
+      everyone <- IntSet.toAscList <$> readIORef (worldEntities world)
+      case excludedStores of
+        [] -> pure everyone
+        _ -> filterM (notInAny excludedStores) everyone
     Just needed -> do
       sized <- traverse (\s -> (,s) <$> anySize s) needed
       found <- anyEntities (snd (minimumBy (comparing fst) sized))
-      filterM (\i -> and <$> traverse (`anyMember` i) needed) found
-  map EntityID <$> filterM notExcluded ids
+      case (needed, excludedStores) of
+        ([_], []) -> pure found
+        _ -> filterM (passes needed) found
+  pure (coerce ids)
+
+-- | Whether the entity is in every one of the stores.
+inAll :: [AnyStore] -> Int -> IO Bool
+inAll [] _ = pure True
+inAll (s : ss) i = anyMember s i >>= \ok -> if ok then inAll ss i else pure False
+
+-- | Whether the entity is in none of the stores.
+notInAny :: [AnyStore] -> Int -> IO Bool
+notInAny [] _ = pure True
+notInAny (s : ss) i = anyMember s i >>= \member -> if member then pure False else notInAny ss i
 
 {-# INLINEABLE evaluate #-}
 evaluate :: (MonadIO m) => Query m a -> QueryFilter -> Access m [(a, Access m ())]
@@ -60,7 +79,17 @@ evaluate q f = do
   world <- askWorld
   ids <- liftIO (candidates world (queryNeeds q) f)
   run <- liftIO (queryPrepare q world)
-  lift (catMaybes <$> traverse run ids)
+  lift (collect run ids [])
+
+-- | Run on each entity and keep the matches, in order.
+{-# INLINEABLE collect #-}
+collect :: (Monad m) => (EntityID -> m (Maybe b)) -> [EntityID] -> [b] -> m [b]
+collect _ [] acc = pure (reverse acc)
+collect run (e : es) acc = do
+  result <- run e
+  case result of
+    Nothing -> collect run es acc
+    Just x -> collect run es (x : acc)
 
 -- | Match all entities, applying the writes of the query.
 {-# INLINEABLE runQuery #-}
