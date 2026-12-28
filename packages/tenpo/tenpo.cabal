@@ -61,6 +61,7 @@ test-suite tenpo-test
     , containers
     , file-embed
     , hspec
+    , QuickCheck
     , tenpo-ecs
     , tenpo-ecs-gl
     , tenpo-ecs-glfw
