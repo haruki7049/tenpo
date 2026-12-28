@@ -35,9 +35,9 @@ data Resolution = Hit Judgement Double | Missed
 -- | Resolved notes, keyed by their index in the chart.
 type Resolved = IntMap Resolution
 
--- | The prototype chart: ten notes, one every half second, cycling lanes.
+-- | The prototype chart: ten notes, one every half second, alternating between the two lanes.
 chart :: [Note]
-chart = [Note (1.5 + 0.5 * fromIntegral i) (i `mod` 4) | i <- [0 .. 9 :: Int]]
+chart = [Note (1.5 + 0.5 * fromIntegral i) (i `mod` 2) | i <- [0 .. 9 :: Int]]
 
 -- | Judge an absolute time error in seconds.
 judgeDelta :: Double -> Maybe Judgement

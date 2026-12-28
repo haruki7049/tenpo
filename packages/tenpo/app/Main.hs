@@ -30,7 +30,7 @@ import Tenpo.ECS.GL.D2
     transform2d,
   )
 import Tenpo.ECS.GLFW
-  ( Key (Key'D, Key'Escape, Key'F, Key'J, Key'K),
+  ( Key (Key'Escape, Key'F, Key'J),
     Keys,
     Window (Window, windowClock, windowHeight, windowTitle, windowWidth),
     keyJustPressed,
@@ -45,11 +45,11 @@ newtype NoteRef = NoteRef Int
 instance (MonadIO m) => Component m NoteRef
 
 laneKeys :: [(Int, Key)]
-laneKeys = [(0, Key'D), (1, Key'F), (2, Key'J), (3, Key'K)]
+laneKeys = [(0, Key'F), (1, Key'J)]
 
 -- | The projection puts the origin at the bottom left, with y pointing up.
 laneX :: Int -> Int
-laneX lane = 220 + 120 * lane
+laneX lane = 340 + 120 * lane
 
 judgeY :: Double
 judgeY = 100
@@ -113,7 +113,7 @@ game = withAudio bgmBytes $ \audio -> do
           <> bundle (Parent windowEntity)
 
     liftIO $ do
-      putStrLn "Keys: D F J K. Escape quits."
+      putStrLn "Keys: F J. Escape quits."
       startSong audio
 
     runAccessGLFW $ do
