@@ -1,0 +1,55 @@
+module Main (main) where
+
+import Data.Map.Strict qualified as Map
+import Tenpo.ECS.GL.Font (GlyphInfo (GlyphInfo))
+import Tenpo.ECS.GL.Font.Atlas (nextPowerOfTwo, packShelves)
+import Tenpo.ECS.GL.Text (PlacedGlyph (PlacedGlyph), layoutText, textAdvance)
+import Test.Hspec (describe, hspec, it, shouldBe, shouldSatisfy)
+
+main :: IO ()
+main = hspec $ do
+  describe "Atlas.nextPowerOfTwo" $
+    it "rounds up" $
+      map nextPowerOfTwo [0, 1, 2, 3, 100, 512, 513] `shouldBe` [1, 1, 2, 4, 128, 512, 1024]
+
+  describe "Atlas.packShelves" $ do
+    it "fills a row before starting the next" $ do
+      let Just (height, positions) = packShelves 10 [('a', (4, 4)), ('b', (4, 4)), ('c', (4, 4))]
+      height `shouldBe` 10
+      Map.elems positions `shouldSatisfy` (\ps -> length ps == 3)
+      Map.lookup 'a' positions `shouldBe` Just (0, 0)
+      Map.lookup 'b' positions `shouldBe` Just (5, 0)
+      Map.lookup 'c' positions `shouldBe` Just (0, 5)
+    it "never overlaps two bitmaps" $ do
+      let sizes = [(c, (w, h)) | (c, w, h) <- zip3 ['a' ..] [3, 7, 5, 2, 9, 4, 6, 8, 3, 5] [4, 9, 2, 6, 3, 8, 5, 7, 6, 2]]
+          Just (height, positions) = packShelves 20 sizes
+          rects = [(x, y, w, h) | (c, (w, h)) <- sizes, Just (x, y) <- [Map.lookup c positions]]
+          overlap (x1, y1, w1, h1) (x2, y2, w2, h2) = x1 < x2 + w2 && x2 < x1 + w1 && y1 < y2 + h2 && y2 < y1 + h1
+      [(a, b) | (i, a) <- zip [0 :: Int ..] rects, (j, b) <- zip [0 ..] rects, i < j, overlap a b] `shouldBe` []
+      all (\(x, y, w, h) -> x + w <= 20 && y + h <= height) rects `shouldBe` True
+    it "places bitmaps without pixels at the origin and gives them no room" $ do
+      let Just (height, positions) = packShelves 10 [(' ', (0, 0)), ('a', (4, 4))]
+      height `shouldBe` 5
+      Map.lookup ' ' positions `shouldBe` Just (0, 0)
+    it "fails when a bitmap is wider than the atlas" $
+      packShelves 4 [('a', (4, 4))] `shouldBe` Nothing
+
+  describe "Text.layoutText" $ do
+    it "moves the pen by the advance and applies the bearings" $
+      layoutText glyphOf "ab"
+        `shouldBe` [PlacedGlyph 1 (-1) (glyphOf 'a'), PlacedGlyph 9 (-1) (glyphOf 'b')]
+    it "leaves out glyphs without pixels, but moves the pen" $
+      layoutText glyphOf "a b"
+        `shouldBe` [PlacedGlyph 1 (-1) (glyphOf 'a'), PlacedGlyph 17 (-1) (glyphOf 'b')]
+    it "ignores control characters" $
+      layoutText glyphOf "a\nb" `shouldBe` layoutText glyphOf "ab"
+    it "has no glyphs for an empty string" $
+      layoutText glyphOf "" `shouldBe` []
+
+  describe "Text.textAdvance" $
+    it "adds the advances" $
+      textAdvance glyphOf "a b" `shouldBe` 24
+  where
+    -- 'a' and 'b': 6 wide, 8 high, bearing (1, 7), advance 8. ' ' has no pixels.
+    glyphOf ' ' = GlyphInfo 8 0 0 0 0 0 0
+    glyphOf _ = GlyphInfo 8 1 7 6 8 0 0

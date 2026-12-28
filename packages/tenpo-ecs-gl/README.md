@@ -30,6 +30,25 @@ main = withGLFW . runAccess_ $ do
 - `render`: clears the window and draws every entity that has a shape and a `Material`.
   It does nothing without a window, and it does not swap buffers; `runAccessGLFW` does.
 
+## Text
+
+Text is drawn with a TrueType or OpenType font (CFF outlines work too), rasterized with FreeType at a fixed pixel height into one texture.
+
+```haskell
+import Data.ByteString qualified as B
+import Tenpo.ECS.GL.D2 (Text (Text), color, loadFont, printableAscii)
+
+-- After the Window has been spawned:
+bytes <- liftIO (B.readFile "MyFont.ttf")
+font <- liftIO (loadFont bytes 32 printableAscii)
+_ <- spawn (bundle (Text font "Hello") <> bundle (color 1 1 1 1) <> bundle (transform2d {transformTranslation = V2 10 20} :: Transform2D))
+```
+
+- `loadFont bytes pixelHeight characters` creates the glyph texture, so it must run on the thread whose OpenGL context is current: the one that runs the ECS, after the `Window` has been spawned. A character that is not in `characters` or not in the font is drawn as the font's missing glyph.
+- The origin of a `Text` is the left end of its baseline and y points up, so descenders go below the origin. The size is the pixel height given to `loadFont`; scale the `Transform2D` for other sizes (the glyphs are then stretched, not re-rasterized).
+- Control characters (such as a newline) have no glyph and take no room; there is no line wrapping and no kerning yet.
+- The pure parts (`Tenpo.ECS.GL.Text.layoutText` and the atlas packing in `Tenpo.ECS.GL.Font.Atlas`) are tested without a window. Look and feel need a window to check.
+
 ## Coordinates
 
 The origin is the bottom left corner of the window and y points up.

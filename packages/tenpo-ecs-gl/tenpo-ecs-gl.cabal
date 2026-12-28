@@ -23,13 +23,31 @@ library
     Tenpo.ECS.GL
     Tenpo.ECS.GL.D2
     Tenpo.ECS.GL.D2.Shape
+    Tenpo.ECS.GL.Font
+    Tenpo.ECS.GL.Font.Atlas
     Tenpo.ECS.GL.Material
+    Tenpo.ECS.GL.Text
 
   build-depends:
     , base                 >=4.18 && <5
+    , bytestring
+    , containers
+    , freetype2
     , GLFW-b               >=3
     , OpenGL               >=3
     , tenpo-ecs
     , tenpo-ecs-glfw
     , tenpo-ecs-transform
     , vector
+
+test-suite tenpo-ecs-gl-test
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  main-is:          Main.hs
+  hs-source-dirs:   test
+  default-language: GHC2024
+  build-depends:
+    , base
+    , containers
+    , hspec
+    , tenpo-ecs-gl

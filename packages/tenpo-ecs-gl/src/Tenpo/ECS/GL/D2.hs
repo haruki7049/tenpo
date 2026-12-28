@@ -7,6 +7,10 @@ module Tenpo.ECS.GL.D2
     Rectangle (..),
     Circle (..),
     Triangle (..),
+    Text (..),
+    Font,
+    loadFont,
+    printableAscii,
     Material,
     color,
     Transform (..),
@@ -31,7 +35,9 @@ import Tenpo.ECS.GL.D2.Shape
     rectangleVertices,
     triangleVertices,
   )
+import Tenpo.ECS.GL.Font (Font, GlyphInfo (GlyphInfo, glyphAtlasX, glyphAtlasY, glyphHeight, glyphWidth), fontAtlasSize, fontGlyph, fontTexture, loadFont, printableAscii)
 import Tenpo.ECS.GL.Material (Material (SolidColor), color)
+import Tenpo.ECS.GL.Text (PlacedGlyph (PlacedGlyph), Text (Text), layoutText)
 import Tenpo.ECS.GLFW (RawWindow (rawWindowFramebufferSize), Window (windowHeight, windowWidth))
 import Tenpo.ECS.Query (entity, query)
 import Tenpo.ECS.System (runQuery)
@@ -63,6 +69,9 @@ render = do
         drawShape e material GL.TriangleFan (circleVertices shape)
       forM_ triangles $ \(e, shape, material) ->
         drawShape e material GL.Triangles (triangleVertices shape)
+      texts <- system (runQuery ((,,) <$> entity <*> query <*> query))
+      forM_ texts $ \(e, Text font content, material) ->
+        drawText e material font content
 
 beginFrame :: Window -> RawWindow -> IO ()
 beginFrame window raw = do
@@ -89,3 +98,38 @@ drawShape e (SolidColor r g b a) mode vertices = do
     GL.color (GL.Color4 (realToFrac r) (realToFrac g) (realToFrac b) (realToFrac a) :: GL.Color4 GL.GLfloat)
     GL.renderPrimitive mode . forM_ vertices $ \(x, y) ->
       GL.vertex (GL.Vertex2 (realToFrac x) (realToFrac y) :: GL.Vertex2 GL.GLfloat)
+
+-- | Draw a string with its font. The glyph texture only has an alpha channel, so
+-- the color of the material is modulated by it.
+drawText :: (MonadIO m) => EntityID -> Material -> Font -> String -> Access m ()
+drawText e (SolidColor r g b a) font content = do
+  Transform (V2 tx ty) (V2 sx sy) rotation <- globalTransform2D e
+  liftIO $ do
+    GL.texture GL.Texture2D GL.$= GL.Enabled
+    GL.textureBinding GL.Texture2D GL.$= Just (fontTexture font)
+    GL.textureFunction GL.$= GL.Modulate
+    GL.preservingMatrix $ do
+      GL.translate (GL.Vector3 (fromIntegral tx) (fromIntegral ty) 0 :: GL.Vector3 GL.GLfloat)
+      GL.rotate (realToFrac rotation :: GL.GLfloat) (GL.Vector3 0 0 1)
+      GL.scale (realToFrac sx) (realToFrac sy) (1 :: GL.GLfloat)
+      GL.color (GL.Color4 (realToFrac r) (realToFrac g) (realToFrac b) (realToFrac a) :: GL.Color4 GL.GLfloat)
+      GL.renderPrimitive GL.Quads . forM_ (layoutText (fontGlyph font) content) $ \(PlacedGlyph x y glyph) ->
+        glyphQuad (fontAtlasSize font) x y glyph
+    GL.texture GL.Texture2D GL.$= GL.Disabled
+
+-- | The four vertices of one glyph. The first row of the atlas is the top of
+-- the glyph, and the texture coordinate t grows downwards in the atlas.
+glyphQuad :: (Int, Int) -> Float -> Float -> GlyphInfo -> IO ()
+glyphQuad (atlasW, atlasH) x y GlyphInfo {glyphWidth = w, glyphHeight = h, glyphAtlasX = ax, glyphAtlasY = ay} = do
+  vertex x y s0 t1
+  vertex (x + fromIntegral w) y s1 t1
+  vertex (x + fromIntegral w) (y + fromIntegral h) s1 t0
+  vertex x (y + fromIntegral h) s0 t0
+  where
+    s0 = fromIntegral ax / fromIntegral atlasW
+    s1 = fromIntegral (ax + w) / fromIntegral atlasW
+    t0 = fromIntegral ay / fromIntegral atlasH
+    t1 = fromIntegral (ay + h) / fromIntegral atlasH
+    vertex vx vy s t = do
+      GL.texCoord (GL.TexCoord2 s t :: GL.TexCoord2 GL.GLfloat)
+      GL.vertex (GL.Vertex2 (realToFrac vx) (realToFrac vy) :: GL.Vertex2 GL.GLfloat)
