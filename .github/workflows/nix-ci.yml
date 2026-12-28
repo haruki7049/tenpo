@@ -27,7 +27,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: cachix/install-nix-action@v31.6.1
+      - uses: cachix/install-nix-action@v32.1.1
       - name: Check flake
         run: nix flake check --print-build-logs
 
@@ -47,6 +47,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: cachix/install-nix-action@v31.6.1
+      - uses: cachix/install-nix-action@v32.1.1
       - name: Check flake
         run: nix build .#default --print-build-logs
