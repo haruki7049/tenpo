@@ -207,6 +207,21 @@ main = hspec $ do
             gone = expired now ns IntMap.empty
          in all (\i -> isNothing (judgeDelta (now - noteTime (ns !! i)))) gone
 
+  describe "the chart played against the song clock" $ do
+    it "judges a player who presses on the beat of every note as Perfect" $ do
+      let frames = simulate 600
+          step resolved (i, Note t lane) =
+            let (stamp, _) = minimumOn (\(_, true) -> abs (true - t)) frames
+             in case pressLane stamp lane chart resolved of
+                  Just (j, judgement, d) | j == i -> (IntMap.insert j (Hit judgement d) resolved, Just judgement)
+                  _ -> (resolved, Nothing)
+          results = scanl (\(r, _) n -> step r n) (IntMap.empty, Nothing) (zip [0 ..] chart)
+      map snd (drop 1 results) `shouldBe` replicate (length chart) (Just Perfect)
+    it "expires every note for a player who never presses" $
+      expired (noteTime (last chart) + 0.2) chart IntMap.empty `shouldBe` [0 .. length chart - 1]
+    it "expires nothing before the first note is due" $
+      expired (minimum (map noteTime chart)) chart IntMap.empty `shouldBe` []
+
   describe "Clock.stepClock" $ do
     it "starts from the first raw reading" $
       snd (stepClock 0.5 100.5 (startClock 100)) `shouldBe` 0.5
@@ -277,3 +292,7 @@ rank (Just Perfect) = 0
 rank (Just Great) = 1
 rank (Just Good) = 2
 rank Nothing = 3
+
+-- | The element that has the smallest key.
+minimumOn :: (Ord b) => (a -> b) -> [a] -> a
+minimumOn key = foldr1 (\a b -> if key a <= key b then a else b)
