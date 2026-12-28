@@ -99,10 +99,6 @@
             devShell = {
               enable = true;
               hoogle = true;
-              tools = hp: {
-                hspec-discover = hp.hspec-discover; # Hspec test discover & runner tool
-              };
-
               mkShellArgs = {
                 inherit buildInputs nativeBuildInputs;
               };
