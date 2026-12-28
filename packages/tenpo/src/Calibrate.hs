@@ -39,7 +39,7 @@ import Text.Printf (printf)
 data Mode = Manual | Auto
   deriving (Eq, Show)
 
--- | When the clicks in @assets/metronome.wav@ sound, in seconds.
+-- | When the clicks in @assets/audio/metronome.wav@ sound, in seconds.
 -- The file is generated to match this list.
 clickTimes :: [Double]
 clickTimes = [1.0 + 0.5 * fromIntegral k | k <- [0 .. 15 :: Int]]

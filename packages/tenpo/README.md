@@ -41,7 +41,7 @@ A chart is a JSON file. Notes are placed on beats; the game turns them into seco
 - JSON has no comments. Fields that are not listed above are ignored, so a `"comment"` field can carry a note.
 - A chart that is not valid is refused before the game starts, with a message that says what is wrong and, for a note, which one (`notes[1]: ...`).
 
-The embedded chart is `assets/chart.json`.
+The embedded chart is `assets/charts/chart.json`.
 
 ## Calibrate the input
 
@@ -55,7 +55,7 @@ A click track plays. Press any lane key along with each click, then read the rep
   The standard deviation is the jitter; the mean is the latency of the whole chain, including the player.
 - Frame interval of the loop, and the step size of the audio clock (the playback position).
 
-The click times are listed in `src/Calibrate.hs`, and `assets/metronome.wav` is generated to match them.
+The click times are listed in `src/Calibrate.hs`, and `assets/audio/metronome.wav` is generated to match them.
 Escape ends the run early.
 
 ### Automatic measurement
@@ -77,8 +77,8 @@ The operating system and the compositor are not part of this path, so their dela
 ## How it works
 
 - The game clock is the song clock of `src/Clock.hs`: a monotonic clock anchored to the audio start, with its offset to the OpenAL playback position (`secOffset`) averaged over many readings. The raw position moves in steps of about 5.33 ms; the song clock does not. Notes are placed from it, and judged against it.
-- The font (`assets/MPLUS2-Regular.ttf`, SIL OFL 1.1) and its license (`assets/OFL.txt`) are embedded too (`src/Assets.hs`); `tenpo license` prints the license. The game draws the fixed text `tenpo` with it at the top left.
-- The song and the hit sound are embedded in the executable with `file-embed` (`assets/bgm.wav`, `assets/hit.wav`) and decoded by ALUT. The executable does not read `assets/` at run time.
+- The font (`assets/fonts/MPLUS2-Regular.ttf`, SIL OFL 1.1) and its license (`assets/fonts/OFL.txt`) are embedded too (`src/Assets.hs`); `tenpo license` prints the license. The game draws the fixed text `tenpo` with it at the top left.
+- The song and the hit sound are embedded in the executable with `file-embed` (`assets/audio/bgm.wav`, `assets/audio/hit.wav`) and decoded by ALUT. The executable does not read `assets/` at run time.
 - `src/Chart.hs` holds the notes and the judgement logic, `src/ChartFile.hs` reads a chart file into notes, and `src/Stats.hs` holds the statistics of the calibration. They are pure: no IO and no engine types.
 - `src/Audio.hs` wraps OpenAL. `app/Main.hs` is the game loop.
 
