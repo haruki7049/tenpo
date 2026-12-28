@@ -13,27 +13,28 @@ module Tenpo.ECS.Access
   )
 where
 
+import Control.Monad.IO.Class (MonadIO)
 import Tenpo.ECS.Bundle (BundleT (runBundle))
 import Tenpo.ECS.Component (Component, despawnEntity, lookupComponent, newEntity, removeComponent)
 import Tenpo.ECS.Entity (EntityID)
 import Tenpo.ECS.System (System (runSystem))
 import Tenpo.ECS.World.Internal (Access, runAccess, runAccess_)
-import Prelude (Maybe, Monad, pure)
+import Prelude (Maybe, pure)
 
 -- | Spawn an entity with the components of a bundle.
-spawn :: (Monad m) => BundleT m -> Access m EntityID
+spawn :: (MonadIO m) => BundleT m -> Access m EntityID
 spawn b = do
   e <- newEntity
   runBundle b e
   pure e
 
-spawn_ :: (Monad m) => BundleT m -> Access m ()
+spawn_ :: (MonadIO m) => BundleT m -> Access m ()
 spawn_ b = do
   _ <- spawn b
   pure ()
 
 -- | Insert the components of a bundle into an existing entity.
-insert :: (Monad m) => EntityID -> BundleT m -> Access m ()
+insert :: (MonadIO m) => EntityID -> BundleT m -> Access m ()
 insert e b = runBundle b e
 
 lookup :: (Component m a) => EntityID -> Access m (Maybe a)
@@ -42,7 +43,7 @@ lookup = lookupComponent
 remove :: (Component m a) => EntityID -> Access m (Maybe a)
 remove = removeComponent
 
-despawn :: (Monad m) => EntityID -> Access m ()
+despawn :: (MonadIO m) => EntityID -> Access m ()
 despawn = despawnEntity
 
 -- | Run a system.

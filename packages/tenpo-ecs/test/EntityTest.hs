@@ -1,6 +1,5 @@
 module EntityTest (test_spawnAndLookup, test_despawn, test_entities, test_worlds) where
 
-import Data.Functor.Identity (runIdentity)
 import Data.Vector qualified as V
 import Support (Position (Position), Velocity (Velocity))
 import Tenpo.ECS
@@ -20,7 +19,7 @@ import Tenpo.ECS
     system,
   )
 import Tenpo.ECS qualified as ECS
-import Tenpo.ECS.World.Internal (emptyWorld)
+import Tenpo.ECS.World.Internal (newWorld)
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (assertBool, testCase, (@?=))
 
@@ -113,14 +112,14 @@ test_worlds =
   testGroup
     "worlds"
     [ testCase "keeps entities and components across runAccess calls" $ do
-        (e, world) <- runAccess (spawn (bundle (Position 5))) emptyWorld
-        (result, _) <- runAccess (ECS.lookup e) world
+        world <- newWorld
+        e <- runAccess (spawn (bundle (Position 5))) world
+        result <- runAccess (ECS.lookup e) world
         result @?= Just (Position 5),
-      testCase "works in a pure monad" $
-        runIdentity
-          ( runAccess_ $ do
-              e <- spawn (bundle (Position 1))
-              ECS.lookup e
-          )
-          @?= Just (Position 1)
+      testCase "keeps the worlds apart" $ do
+        a <- newWorld
+        b <- newWorld
+        e <- runAccess (spawn (bundle (Position 1))) a
+        result <- runAccess (ECS.lookup e) b
+        result @?= (Nothing :: Maybe Position)
     ]

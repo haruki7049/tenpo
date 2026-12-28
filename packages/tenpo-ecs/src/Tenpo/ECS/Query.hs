@@ -19,6 +19,7 @@ module Tenpo.ECS.Query
 where
 
 import Control.Monad (void)
+import Control.Monad.IO.Class (liftIO)
 import Data.Bifunctor (bimap, first)
 import Data.Proxy (Proxy (Proxy))
 import Data.Set (Set)
@@ -80,11 +81,11 @@ query :: forall m a. (Component m a) => Query m a
 query =
   Query
     (Set.singleton (typeRep (Proxy @a)))
-    (\world e -> pure (fmap (,pure ()) (lookupRaw world e)))
+    (\world e -> liftIO (fmap (fmap (,pure ())) (lookupRaw world e)))
 
 -- | Read a component if the entity has one.
 queryMaybe :: forall m a. (Component m a) => Query m (Maybe a)
-queryMaybe = Query Set.empty (\world e -> pure (Just (lookupRaw world e, pure ())))
+queryMaybe = Query Set.empty (\world e -> liftIO (fmap (\found -> Just (found, pure ())) (lookupRaw world e)))
 
 -- | Update a component, yielding the new value.
 queryMap :: (Component m a) => (a -> a) -> Query m a
@@ -93,8 +94,9 @@ queryMap f = queryMapM (pure . f)
 -- | Update a component with an action in @m@, yielding the new value.
 queryMapM :: forall m a. (Component m a) => (a -> m a) -> Query m a
 queryMapM f =
-  Query (Set.singleton (typeRep (Proxy @a))) $ \world e ->
-    case lookupRaw world e of
+  Query (Set.singleton (typeRep (Proxy @a))) $ \world e -> do
+    found <- liftIO (lookupRaw world e)
+    case found of
       Nothing -> pure Nothing
       Just a -> do
         a' <- f a
@@ -109,7 +111,8 @@ queryMapWithM :: forall m a b. (Component m b) => (a -> b -> m b) -> Query m a -
 queryMapWithM f (Query needs run) =
   Query (Set.insert (typeRep (Proxy @b)) needs) $ \world e -> do
     result <- run world e
-    case (result, lookupRaw world e) of
+    found <- liftIO (lookupRaw world e)
+    case (result, found) of
       (Just (a, writes), Just b) -> do
         b' <- f a b
         pure (Just (b', writes >> insertComponent e b'))

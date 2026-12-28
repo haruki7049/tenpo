@@ -12,13 +12,16 @@ module Tenpo.ECS.System
   )
 where
 
-import Control.Monad.IO.Class (MonadIO)
+import Control.Monad (filterM)
+import Control.Monad.IO.Class (MonadIO (liftIO))
 import Control.Monad.Trans.Class (lift)
 import Data.Foldable (traverse_)
-import Data.IntMap.Strict qualified as IntMap
+import Data.IORef (readIORef)
 import Data.IntSet qualified as IntSet
+import Data.List (minimumBy)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes, fromMaybe)
+import Data.Maybe (catMaybes, mapMaybe)
+import Data.Ord (comparing)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Typeable (TypeRep)
@@ -27,47 +30,54 @@ import Data.Vector qualified as V
 import GHC.Stack (HasCallStack)
 import Tenpo.ECS.Entity (EntityID (EntityID))
 import Tenpo.ECS.Query (Query (queryNeeds, queryRun), QueryFilter (QueryFilter))
-import Tenpo.ECS.World.Internal (Access, World (worldEntities, worldStores), getWorld)
+import Tenpo.ECS.World.Internal (Access, AnyStore (anyEntities, anyMember, anySize), World (worldEntities, worldStores), askWorld)
 
 -- | A system: an 'Access' that is allowed to run queries.
 newtype System m a = System {runSystem :: Access m a}
   deriving newtype (Functor, Applicative, Monad, MonadIO)
 
 -- | Entities that match every needed type, every @with@ type, and no
--- @without@ type.
-candidates :: World m -> Set TypeRep -> QueryFilter -> [EntityID]
-candidates world needs (QueryFilter required excluded) =
-  map EntityID $ case Set.toList (needs <> required) of
-    [] -> IntSet.toAscList (worldEntities world `IntSet.difference` IntSet.unions (map keysOf (Set.toList excluded)))
-    types -> IntMap.keys (foldl' IntMap.difference (foldr1 (IntMap.intersectionWith const) (map storeOf types)) (map storeOf (Set.toList excluded)))
-  where
-    storeOf t = fromMaybe IntMap.empty (Map.lookup t (worldStores world))
-    keysOf t = IntMap.keysSet (storeOf t)
+-- @without@ type, in ascending order.
+candidates :: World m -> Set TypeRep -> QueryFilter -> IO [EntityID]
+candidates world needs (QueryFilter required excluded) = do
+  stores <- readIORef (worldStores world)
+  let storeOf t = Map.lookup t stores
+      excludedStores = mapMaybe storeOf (Set.toList excluded)
+      notExcluded i = and <$> traverse (\s -> not <$> anyMember s i) excludedStores
+  ids <- case traverse storeOf (Set.toList (needs <> required)) of
+    Nothing -> pure []
+    Just [] -> IntSet.toAscList <$> readIORef (worldEntities world)
+    Just needed -> do
+      sized <- traverse (\s -> (,s) <$> anySize s) needed
+      found <- anyEntities (snd (minimumBy (comparing fst) sized))
+      filterM (\i -> and <$> traverse (`anyMember` i) needed) found
+  map EntityID <$> filterM notExcluded ids
 
-evaluate :: (Monad m) => Query m a -> QueryFilter -> Access m [(a, Access m ())]
+evaluate :: (MonadIO m) => Query m a -> QueryFilter -> Access m [(a, Access m ())]
 evaluate q f = do
-  world <- getWorld
-  lift (catMaybes <$> traverse (queryRun q world) (candidates world (queryNeeds q) f))
+  world <- askWorld
+  ids <- liftIO (candidates world (queryNeeds q) f)
+  lift (catMaybes <$> traverse (queryRun q world) ids)
 
 -- | Match all entities, applying the writes of the query.
-runQuery :: (Monad m) => Query m a -> System m (Vector a)
+runQuery :: (MonadIO m) => Query m a -> System m (Vector a)
 runQuery q = runQueryFiltered q mempty
 
-runQueryFiltered :: (Monad m) => Query m a -> QueryFilter -> System m (Vector a)
+runQueryFiltered :: (MonadIO m) => Query m a -> QueryFilter -> System m (Vector a)
 runQueryFiltered q f = System $ do
   results <- evaluate q f
   traverse_ snd results
   pure (V.fromList (map fst results))
 
 -- | Match the only entity. Fails unless exactly one entity matches.
-runQuerySingle :: (HasCallStack, Monad m) => Query m a -> System m a
+runQuerySingle :: (HasCallStack, MonadIO m) => Query m a -> System m a
 runQuerySingle q = do
   results <- runQuery q
   case V.toList results of
     [a] -> pure a
     other -> error ("runQuerySingle: expected 1 match, found " ++ show (length other))
 
-runQuerySingleMaybe :: (Monad m) => Query m a -> System m (Maybe a)
+runQuerySingleMaybe :: (MonadIO m) => Query m a -> System m (Maybe a)
 runQuerySingleMaybe q = do
   results <- runQuery q
   pure $ case V.toList results of
@@ -75,20 +85,20 @@ runQuerySingleMaybe q = do
     _ -> Nothing
 
 -- | Match all entities without applying writes.
-readQuery :: (Monad m) => Query m a -> System m (Vector a)
+readQuery :: (MonadIO m) => Query m a -> System m (Vector a)
 readQuery q = readQueryFiltered q mempty
 
-readQueryFiltered :: (Monad m) => Query m a -> QueryFilter -> System m (Vector a)
+readQueryFiltered :: (MonadIO m) => Query m a -> QueryFilter -> System m (Vector a)
 readQueryFiltered q f = System $ V.fromList . map fst <$> evaluate q f
 
-readQuerySingle :: (HasCallStack, Monad m) => Query m a -> System m a
+readQuerySingle :: (HasCallStack, MonadIO m) => Query m a -> System m a
 readQuerySingle q = do
   results <- readQuery q
   case V.toList results of
     [a] -> pure a
     other -> error ("readQuerySingle: expected 1 match, found " ++ show (length other))
 
-readQuerySingleMaybe :: (Monad m) => Query m a -> System m (Maybe a)
+readQuerySingleMaybe :: (MonadIO m) => Query m a -> System m (Maybe a)
 readQuerySingleMaybe q = do
   results <- readQuery q
   pure $ case V.toList results of

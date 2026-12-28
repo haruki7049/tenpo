@@ -1,6 +1,7 @@
 -- | How a mesh is painted.
 module Tenpo.ECS.GL.Material (Material (..), color) where
 
+import Control.Monad.IO.Class (MonadIO)
 import Tenpo.ECS.Component (Component)
 
 -- | Material component.
@@ -9,7 +10,7 @@ data Material
     SolidColor !Float !Float !Float !Float
   deriving (Eq, Show)
 
-instance (Monad m) => Component m Material
+instance (MonadIO m) => Component m Material
 
 -- | A solid color material from RGBA values.
 color :: Float -> Float -> Float -> Float -> Material

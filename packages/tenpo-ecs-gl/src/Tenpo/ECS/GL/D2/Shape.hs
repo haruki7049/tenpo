@@ -9,6 +9,7 @@ module Tenpo.ECS.GL.D2.Shape
   )
 where
 
+import Control.Monad.IO.Class (MonadIO)
 import Tenpo.ECS.Component (Component)
 
 -- | Rectangle component.
@@ -18,7 +19,7 @@ data Rectangle = Rectangle
   }
   deriving (Eq, Show)
 
-instance (Monad m) => Component m Rectangle
+instance (MonadIO m) => Component m Rectangle
 
 -- | Circle component.
 data Circle = Circle
@@ -28,7 +29,7 @@ data Circle = Circle
   }
   deriving (Eq, Show)
 
-instance (Monad m) => Component m Circle
+instance (MonadIO m) => Component m Circle
 
 -- | Triangle component, given by its three corners.
 data Triangle = Triangle
@@ -41,7 +42,7 @@ data Triangle = Triangle
   }
   deriving (Eq, Show)
 
-instance (Monad m) => Component m Triangle
+instance (MonadIO m) => Component m Triangle
 
 -- | The corners of a rectangle, counter-clockwise.
 rectangleVertices :: Rectangle -> [(Float, Float)]

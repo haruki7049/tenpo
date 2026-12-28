@@ -84,7 +84,7 @@ instance Semigroup Keys where
 instance Monoid Keys where
   mempty = Keys Set.empty mempty
 
-instance (Monad m) => Component m Keys
+instance (MonadIO m) => Component m Keys
 
 -- | Is the key held down?
 keyPressed :: GLFW.Key -> Keys -> Bool
@@ -111,7 +111,7 @@ data Cursor = Cursor
   }
   deriving (Eq, Show)
 
-instance (Monad m) => Component m Cursor
+instance (MonadIO m) => Component m Cursor
 
 -- | A window to create.
 data Window = Window

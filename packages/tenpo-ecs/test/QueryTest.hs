@@ -1,14 +1,17 @@
-module QueryTest (test_queries, test_queriesMore) where
+module QueryTest (test_queries, test_queriesMore, test_queryOrder) where
 
 import Control.Exception (ErrorCall (ErrorCall), try)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.Vector qualified as V
 import Support (Marker (Marker), Position (Position), Velocity (Velocity))
 import Tenpo.ECS
-  ( Query,
+  ( Access,
+    EntityID (EntityID),
+    Query,
     bundle,
     despawn,
     entity,
+    insert,
     query,
     queryFilter,
     queryMap,
@@ -160,3 +163,38 @@ throwsErrorCall action = do
   case result of
     Left (ErrorCall _) -> pure ()
     Right _ -> assertFailure "expected an error call"
+
+test_queryOrder :: TestTree
+test_queryOrder =
+  testGroup
+    "query order"
+    [ testCase "lists the entities in ascending order after despawns" $ do
+        (kept, found) <- runAccess_ $ do
+          ids <- mapM (spawn . bundle . Position) [1 .. 50]
+          let (dropped, kept) = (\xs -> ([e | (e, k) <- xs, odd k], [e | (e, k) <- xs, even k])) (zip ids [1 :: Int ..])
+          mapM_ despawn dropped
+          found <- system (runQuery ((,) <$> entity <*> (query :: Query IO Position)))
+          pure (kept, V.toList (V.map fst found))
+        found @?= kept,
+      testCase "lists the entities in ascending order when components are added out of order" $ do
+        (ids, found) <- runAccess_ $ do
+          ids <- mapM (spawn . bundle . Position) [1 .. 10]
+          let pick = [ids !! 7, ids !! 2, ids !! 4]
+          mapM_ (\e -> insert e (bundle (Velocity 1))) pick
+          found <- system (runQuery ((,) <$> entity <*> (query :: Query IO Velocity)))
+          pure (ids, V.toList (V.map fst found))
+        found @?= [ids !! 2, ids !! 4, ids !! 7],
+      testCase "keeps the values of the entities that move when another one is removed" $ do
+        result <- runAccess_ $ do
+          ids <- mapM (spawn . bundle . Position) [1 .. 20]
+          mapM_ despawn (take 1 ids <> [ids !! 9])
+          mapM ECS.lookup ids :: Access IO [Maybe Position]
+        map (fmap (\(Position p) -> p)) result @?= [Nothing] ++ map Just [2 .. 9] ++ [Nothing] ++ map Just [11 .. 20],
+      testCase "grows with the number of entities and with the entity ids" $ do
+        (many, far) <- runAccess_ $ do
+          ids <- mapM (spawn . bundle . Position) [1 .. 2000]
+          insert (EntityID 100000) (bundle (Position 7))
+          (,) <$> (mapM ECS.lookup (drop 1990 ids) :: Access IO [Maybe Position]) <*> (ECS.lookup (EntityID 100000) :: Access IO (Maybe Position))
+        map (fmap (\(Position p) -> p)) many @?= map Just [1991 .. 2000]
+        fmap (\(Position p) -> p) far @?= Just 7
+    ]

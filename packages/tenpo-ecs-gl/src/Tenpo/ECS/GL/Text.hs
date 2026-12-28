@@ -11,6 +11,7 @@ module Tenpo.ECS.GL.Text
   )
 where
 
+import Control.Monad.IO.Class (MonadIO)
 import Data.Char (isControl)
 import Tenpo.ECS.Component (Component)
 import Tenpo.ECS.GL.Font (Font, GlyphInfo (GlyphInfo, glyphAdvance, glyphBearingX, glyphBearingY, glyphHeight, glyphWidth))
@@ -21,7 +22,7 @@ data Text = Text
     textContent :: String
   }
 
-instance (Monad m) => Component m Text
+instance (MonadIO m) => Component m Text
 
 -- | A glyph with the lower left corner of its bitmap, relative to the origin of
 -- the text, in pixels.
