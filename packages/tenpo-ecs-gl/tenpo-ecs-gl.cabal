@@ -50,6 +50,8 @@ test-suite tenpo-ecs-gl-test
     , base
     , bytestring
     , containers
-    , hspec
     , QuickCheck
+    , tasty
+    , tasty-hunit
+    , tasty-quickcheck
     , tenpo-ecs-gl
