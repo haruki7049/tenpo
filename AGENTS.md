@@ -31,6 +31,10 @@ nix build
 ```
 
 - The build must be free of warnings.
+- A change to `extra-source-files`, or to the paths it lists, also needs `cabal sdist <package>` (for example
+  `nix develop --command cabal sdist tenpo --output-directory <scratch>`). Build and test accept a glob that `sdist`
+  rejects: before `cabal-version: 3.8`, a `**` glob needs a wildcard base name, so `assets/**/*.txt` works and
+  `assets/**/OFL.txt` does not.
 - `nix fmt` fails on any hlint hint. Fix the hint instead of silencing it.
 - The flake sees only files that git tracks. Run `git add -N <new files>` before `nix build`, `nix flake check` or
   `nix develop`.
