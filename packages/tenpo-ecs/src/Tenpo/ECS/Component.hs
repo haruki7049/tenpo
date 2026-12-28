@@ -2,6 +2,8 @@
 module Tenpo.ECS.Component
   ( Component (..),
     lookupRaw,
+    findStore,
+    insertInto,
     lookupComponent,
     insertComponent,
     removeComponent,
@@ -44,8 +46,9 @@ class (MonadIO m, Typeable a) => Component m a where
   componentOnRemove _ _ = pure ()
 
 -- | The store of the components of a type, if there is one.
-storeOf :: forall m a. (Typeable a) => World m -> IO (Maybe (Store a))
-storeOf world = do
+{-# INLINEABLE findStore #-}
+findStore :: forall m a. (Typeable a) => World m -> IO (Maybe (Store a))
+findStore world = do
   stores <- readIORef (worldStores world)
   pure $ case Map.lookup key stores of
     Just (AnyStore stored store _ _ _) -> case eqTypeRep (typeRep @a) stored of
@@ -56,22 +59,25 @@ storeOf world = do
     key = R.SomeTypeRep (typeRep @a)
 
 -- | Look a component up in a world, without any hook.
+{-# INLINEABLE lookupRaw #-}
 lookupRaw :: forall m a. (Typeable a) => World m -> EntityID -> IO (Maybe a)
 lookupRaw world (EntityID i) = do
-  found <- storeOf world
+  found <- findStore world
   case found of
     Nothing -> pure Nothing
     Just store -> storeLookup store i
 
+{-# INLINEABLE lookupComponent #-}
 lookupComponent :: forall m a. (Component m a) => EntityID -> Access m (Maybe a)
 lookupComponent e = do
   world <- askWorld
   liftIO (lookupRaw world e)
 
+{-# INLINEABLE insertComponent #-}
 insertComponent :: forall m a. (Component m a) => EntityID -> a -> Access m ()
-insertComponent e@(EntityID i) new = do
+insertComponent e new = do
   world <- askWorld
-  found <- liftIO (storeOf world)
+  found <- liftIO (findStore world)
   (store, created) <- case found of
     Just store -> pure (store, False)
     Nothing -> do
@@ -80,20 +86,27 @@ insertComponent e@(EntityID i) new = do
         modifyIORef' (worldStores world) $
           Map.insert key (AnyStore (typeRep @a) store (storeSize store) (storeMember store) (storeEntities store))
       pure (store, True)
-  old <- liftIO (storeInsert store i new)
   when created $
     liftIO $
       modifyIORef' (worldRemovers world) (Map.insert key (\target -> void (removeComponent target :: Access m (Maybe a))))
-  case old of
-    Nothing -> componentOnInsert e new
-    Just previous -> componentOnChange e previous new
+  insertInto store e new
   where
     key = R.SomeTypeRep (typeRep @a)
 
+-- | Insert into a store that is already known, running the hooks.
+{-# INLINEABLE insertInto #-}
+insertInto :: forall m a. (Component m a) => Store a -> EntityID -> a -> Access m ()
+insertInto store e@(EntityID i) new = do
+  old <- liftIO (storeInsert store i new)
+  case old of
+    Nothing -> componentOnInsert e new
+    Just previous -> componentOnChange e previous new
+
+{-# INLINEABLE removeComponent #-}
 removeComponent :: forall m a. (Component m a) => EntityID -> Access m (Maybe a)
 removeComponent e@(EntityID i) = do
   world <- askWorld
-  found <- liftIO (storeOf world)
+  found <- liftIO (findStore world)
   case found of
     Nothing -> pure Nothing
     Just store -> do

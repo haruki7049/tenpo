@@ -29,7 +29,7 @@ import Data.Vector (Vector)
 import Data.Vector qualified as V
 import GHC.Stack (HasCallStack)
 import Tenpo.ECS.Entity (EntityID (EntityID))
-import Tenpo.ECS.Query (Query (queryNeeds, queryRun), QueryFilter (QueryFilter))
+import Tenpo.ECS.Query (Query (queryNeeds, queryPrepare), QueryFilter (QueryFilter))
 import Tenpo.ECS.World.Internal (Access, AnyStore (anyEntities, anyMember, anySize), World (worldEntities, worldStores), askWorld)
 
 -- | A system: an 'Access' that is allowed to run queries.
@@ -38,6 +38,7 @@ newtype System m a = System {runSystem :: Access m a}
 
 -- | Entities that match every needed type, every @with@ type, and no
 -- @without@ type, in ascending order.
+{-# INLINEABLE candidates #-}
 candidates :: World m -> Set TypeRep -> QueryFilter -> IO [EntityID]
 candidates world needs (QueryFilter required excluded) = do
   stores <- readIORef (worldStores world)
@@ -53,16 +54,20 @@ candidates world needs (QueryFilter required excluded) = do
       filterM (\i -> and <$> traverse (`anyMember` i) needed) found
   map EntityID <$> filterM notExcluded ids
 
+{-# INLINEABLE evaluate #-}
 evaluate :: (MonadIO m) => Query m a -> QueryFilter -> Access m [(a, Access m ())]
 evaluate q f = do
   world <- askWorld
   ids <- liftIO (candidates world (queryNeeds q) f)
-  lift (catMaybes <$> traverse (queryRun q world) ids)
+  run <- liftIO (queryPrepare q world)
+  lift (catMaybes <$> traverse run ids)
 
 -- | Match all entities, applying the writes of the query.
+{-# INLINEABLE runQuery #-}
 runQuery :: (MonadIO m) => Query m a -> System m (Vector a)
 runQuery q = runQueryFiltered q mempty
 
+{-# INLINEABLE runQueryFiltered #-}
 runQueryFiltered :: (MonadIO m) => Query m a -> QueryFilter -> System m (Vector a)
 runQueryFiltered q f = System $ do
   results <- evaluate q f
@@ -85,9 +90,11 @@ runQuerySingleMaybe q = do
     _ -> Nothing
 
 -- | Match all entities without applying writes.
+{-# INLINEABLE readQuery #-}
 readQuery :: (MonadIO m) => Query m a -> System m (Vector a)
 readQuery q = readQueryFiltered q mempty
 
+{-# INLINEABLE readQueryFiltered #-}
 readQueryFiltered :: (MonadIO m) => Query m a -> QueryFilter -> System m (Vector a)
 readQueryFiltered q f = System $ V.fromList . map fst <$> evaluate q f
 
