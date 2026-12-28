@@ -36,7 +36,9 @@ test-suite tenpo-ecs-glfw-test
   build-depends:
     , base
     , containers
-    , hspec
     , QuickCheck
+    , tasty
+    , tasty-hunit
+    , tasty-quickcheck
     , tenpo-ecs
     , tenpo-ecs-glfw
