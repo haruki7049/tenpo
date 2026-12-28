@@ -97,7 +97,7 @@ loadFont bytes pixelHeight chars = do
         ft_Set_Pixel_Sizes face 0 (fromIntegral pixelHeight)
         let raster index = do
               ft_Load_Glyph face index FT_LOAD_RENDER
-              slot <- frGlyph <$> peek face >>= peek
+              slot <- peek face >>= peek . frGlyph
               rasterOf slot
         missing <- raster 0
         drawn <- fmap concat . forM (nub chars) $ \c -> do

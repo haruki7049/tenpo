@@ -48,3 +48,4 @@ test-suite tenpo-ecs-test
     , containers
     , hspec
     , tenpo-ecs
+    , vector
