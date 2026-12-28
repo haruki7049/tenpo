@@ -11,7 +11,8 @@ module Tenpo.ECS.Component
 where
 
 import Control.Monad (void)
-import Data.IntMap.Lazy qualified as IntMap
+import Data.Dynamic (fromDynamic, toDyn)
+import Data.IntMap.Strict qualified as IntMap
 import Data.IntSet qualified as IntSet
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
@@ -25,7 +26,6 @@ import Tenpo.ECS.World.Internal
     modifyWorld,
     putWorld,
   )
-import Unsafe.Coerce (unsafeCoerce)
 
 -- | A component, stored in a world that runs in the monad @m@.
 --
@@ -47,8 +47,8 @@ class (Monad m, Typeable a) => Component m a where
 lookupRaw :: forall m a. (Typeable a) => World m -> EntityID -> Maybe a
 lookupRaw world (EntityID i) = do
   store <- Map.lookup (typeRep (Proxy @a)) (worldStores world)
-  value <- IntMap.lookup i store
-  pure (unsafeCoerce value)
+  dyn <- IntMap.lookup i store
+  fromDynamic dyn
 
 lookupComponent :: forall m a. (Component m a) => EntityID -> Access m (Maybe a)
 lookupComponent e = (`lookupRaw` e) <$> getWorld
@@ -61,7 +61,7 @@ insertComponent e@(EntityID i) new = do
     world
       { worldStores =
           Map.alter
-            (Just . IntMap.insert i (unsafeCoerce new) . fromMaybe IntMap.empty)
+            (Just . IntMap.insert i (toDyn new) . fromMaybe IntMap.empty)
             key
             (worldStores world),
         worldRemovers =

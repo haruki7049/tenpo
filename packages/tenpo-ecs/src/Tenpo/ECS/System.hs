@@ -39,7 +39,7 @@ candidates :: World m -> Set TypeRep -> QueryFilter -> [EntityID]
 candidates world needs (QueryFilter required excluded) =
   map EntityID $ case Set.toList (needs <> required) of
     [] -> IntSet.toAscList (worldEntities world `IntSet.difference` IntSet.unions (map keysOf (Set.toList excluded)))
-    types -> IntMap.keys (foldl' IntMap.difference (foldr1 IntMap.intersection (map storeOf types)) (map storeOf (Set.toList excluded)))
+    types -> IntMap.keys (foldl' IntMap.difference (foldr1 (IntMap.intersectionWith const) (map storeOf types)) (map storeOf (Set.toList excluded)))
   where
     storeOf t = fromMaybe IntMap.empty (Map.lookup t (worldStores world))
     keysOf t = IntMap.keysSet (storeOf t)
