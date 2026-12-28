@@ -73,6 +73,6 @@ cabal test tenpo-wasm
 cabal bench tenpo-wasm
 ```
 
-Fuel is not free. With the counting of fuel switched off by hand, the sum loop of 100000 steps took 9.3 ms instead of 12.0 ms, `fib 20` 3.7 ms instead of 4.3 ms and the memory loop 143 us instead of 178 us (one machine, one run each, so about 13 to 25 percent).
-
 They are built in CI but not run. Add `--benchmark-options='+RTS -s -RTS'` to see the garbage collector's pauses.
+
+Fuel is not free. With the counting of fuel switched off by hand, the sum loop of 100000 steps took 9.3 ms instead of 12.0 ms, `fib 20` 3.7 ms instead of 4.3 ms and the memory loop 143 us instead of 178 us (one machine, one run each, so about 13 to 25 percent).
