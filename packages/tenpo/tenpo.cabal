@@ -11,6 +11,8 @@ extra-source-files:
   assets/**/*.ttf
   assets/**/*.txt
   assets/**/*.wav
+  songs/**/*.json
+  songs/**/*.wav
 
 common warnings
   ghc-options: -Wall -Wmissing-import-lists
@@ -37,6 +39,7 @@ executable tenpo
     , bytestring
     , containers
     , file-embed
+    , filepath
     , process
     , tenpo-ecs
     , tenpo-ecs-gl
@@ -75,6 +78,7 @@ test-suite tenpo-test
     , bytestring
     , containers
     , file-embed
+    , filepath
     , QuickCheck
     , tasty
     , tasty-hunit

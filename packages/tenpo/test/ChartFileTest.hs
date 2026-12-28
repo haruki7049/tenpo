@@ -1,5 +1,10 @@
+{-# LANGUAGE TemplateHaskell #-}
+
 module ChartFileTest
   ( test_chartFileParse,
+    test_chartFileSong,
+    test_chartFileSongErrors,
+    test_chartFileSample,
     test_chartFileErrors,
     test_chartFileDefault,
     test_chartFileProperties,
@@ -8,9 +13,10 @@ where
 
 import Assets (defaultChart)
 import Chart (Note (Note, noteLane, noteTime))
-import ChartFile (ChartFile (ChartFile, chartBpm, chartLanes, chartNotes, chartOffset, chartTitle), parseChart)
+import ChartFile (ChartFile (ChartFile, chartBpm, chartLanes, chartNotes, chartOffset, chartSong, chartTitle), chartSongPath, parseChart)
 import Data.ByteString.Char8 qualified as BC
 import Data.Either (isLeft)
+import Data.FileEmbed (embedFile)
 import Data.List (intercalate, isInfixOf)
 import Test.QuickCheck (Positive (Positive), choose, counterexample, forAll, listOf, (.&&.), (===))
 import Test.Tasty (TestTree, testGroup)
@@ -43,7 +49,7 @@ test_chartFileParse =
     "ChartFile.parseChart"
     [ testCase "reads the header and turns beats into seconds" $
         parseChart (chartText "120" "1.5" "2" "{\"beat\": 0, \"lane\": 0}, {\"beat\": 2.5, \"lane\": 1}")
-          @?= Right (ChartFile "t" 120 1.5 2 [Note 1.5 0, Note 2.75 1]),
+          @?= Right (ChartFile "t" 120 1.5 2 [Note 1.5 0, Note 2.75 1] Nothing),
       testCase "puts the notes in the order of their time" $
         fmap (map noteTime . chartNotes) (parseChart (chartText "60" "0" "1" "{\"beat\": 2, \"lane\": 0}, {\"beat\": 0, \"lane\": 0}, {\"beat\": 1, \"lane\": 0}"))
           @?= Right [0, 1, 2],
@@ -57,13 +63,13 @@ test_chartFileParse =
           @?= Right [2],
       testCase "ignores a time, and places the note by its beat" $
         parseChart (chartText "60" "0" "1" "{\"beat\": 1, \"time\": 9, \"lane\": 0}")
-          @?= Right (ChartFile "t" 60 0 1 [Note 1 0]),
+          @?= Right (ChartFile "t" 60 0 1 [Note 1 0] Nothing),
       testCase "ignores fields that it does not know, such as a comment" $
         parseChart
           ( BC.pack
               "{\"comment\": \"x\", \"title\": \"t\", \"bpm\": 60, \"offset\": 0, \"lanes\": 1, \"notes\": [{\"beat\": 1, \"lane\": 0, \"comment\": \"y\"}]}"
           )
-          @?= Right (ChartFile "t" 60 0 1 [Note 1 0])
+          @?= Right (ChartFile "t" 60 0 1 [Note 1 0] Nothing)
     ]
 
 test_chartFileErrors :: TestTree
@@ -126,6 +132,8 @@ test_chartFileDefault =
     [ testCase "has the header that the file gives" $
         (chartTitle defaultChart, chartBpm defaultChart, chartOffset defaultChart, chartLanes defaultChart)
           @?= ("Prototype", 120, 1.5, 2),
+      testCase "names no song, so that the embedded song is played" $
+        chartSong defaultChart @?= Nothing,
       testCase "has ten notes, one every half second from 1.5 s, alternating between the lanes" $
         chartNotes defaultChart
           @?= [Note (1.5 + 0.5 * fromIntegral i) (i `mod` 2) | i <- [0 .. 9 :: Int]]
@@ -153,4 +161,70 @@ test_chartFileProperties =
                    in length times === length beats .&&. and (zipWith (<=) times (drop 1 times)) === True,
       testProperty "takes any positive bpm" $ \(Positive bpm) ->
         isLeft (parseChart (chartText (show (bpm :: Double)) "0" "1" "")) === False
+    ]
+
+-- | A chart file with one note and the given JSON value as its @song@.
+withSong :: String -> BC.ByteString
+withSong song =
+  BC.pack $
+    "{\"title\": \"t\", \"bpm\": 60, \"offset\": 0, \"lanes\": 1, \"song\": "
+      ++ song
+      ++ ", \"notes\": [{\"beat\": 1, \"lane\": 0}]}"
+
+-- | What 'parseChart' makes of a chart with the given @song@.
+songOf :: String -> Either String (Maybe FilePath)
+songOf = fmap chartSong . parseChart . withSong
+
+test_chartFileSong :: TestTree
+test_chartFileSong =
+  testGroup
+    "ChartFile.parseChart reads the song"
+    [ testCase "has no song when the field is missing or null" $ do
+        fmap chartSong (parseChart (chartText "60" "0" "1" "")) @?= Right Nothing
+        songOf "null" @?= Right Nothing,
+      testCase "reads a file name" $ songOf "\"song.wav\"" @?= Right (Just "song.wav"),
+      testCase "reads a path inside the directory" $ do
+        songOf "\"audio/song.wav\"" @?= Right (Just "audio/song.wav")
+        songOf "\"./song.wav\"" @?= Right (Just "./song.wav")
+        songOf "\"a/../song.wav\"" @?= Right (Just "a/../song.wav"),
+      testCase "puts the song next to the chart file" $ do
+        let song name = either (const Nothing) (chartSongPath "dir/sub/chart.json") (parseChart (withSong name))
+        song "\"song.wav\"" @?= Just "dir/sub/song.wav"
+        song "\"audio/song.wav\"" @?= Just "dir/sub/audio/song.wav"
+        song "null" @?= Nothing
+        either (const Nothing) (chartSongPath "chart.json") (parseChart (withSong "\"song.wav\"")) @?= Just "./song.wav"
+    ]
+
+test_chartFileSongErrors :: TestTree
+test_chartFileSongErrors =
+  testGroup
+    "ChartFile.parseChart rejects a song"
+    [ testCase "that is empty" $ assertBool "accepted" (isLeft (songOf "\"\"")),
+      testCase "that is an absolute path" $ do
+        err <- errorOf (withSong "\"/etc/song.wav\"")
+        assertBool err ("relative" `isInfixOf` err),
+      testCase "that climbs out of the directory" $ do
+        mapM_
+          (\p -> assertBool p (isLeft (songOf (show p))))
+          ["../song.wav", "..", "a/../../song.wav", "a/b/../../../song.wav", "./../song.wav"]
+        err <- errorOf (withSong "\"../song.wav\"")
+        assertBool err ("inside" `isInfixOf` err),
+      testCase "that is not a string" $ do
+        assertBool "number" (isLeft (songOf "1"))
+        assertBool "list" (isLeft (songOf "[\"song.wav\"]"))
+    ]
+
+-- | The sample song directory, embedded so that the test needs no path at run time.
+sampleChart, sampleSong :: BC.ByteString
+sampleChart = $(embedFile "songs/sample/chart.json")
+sampleSong = $(embedFile "songs/sample/song.wav")
+
+test_chartFileSample :: TestTree
+test_chartFileSample =
+  testGroup
+    "the sample song (songs/sample)"
+    [ testCase "has a valid chart that names its audio file" $
+        fmap chartSong (parseChart sampleChart) @?= Right (Just "song.wav"),
+      testCase "has an audio file that is a WAVE file" $
+        BC.take 4 sampleSong @?= BC.pack "RIFF"
     ]

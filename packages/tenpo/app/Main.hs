@@ -17,9 +17,11 @@ import Chart
     pressLane,
     resolutionLabel,
   )
-import ChartFile (ChartFile (chartLanes, chartNotes), parseChart)
+import ChartFile (ChartFile (chartLanes, chartNotes), chartSongPath, parseChart)
+import Control.Exception (IOException, try)
 import Control.Monad (forM_, when)
 import Control.Monad.IO.Class (MonadIO, liftIO)
+import Data.ByteString (ByteString)
 import Data.ByteString.Char8 qualified as BC
 import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
 import Data.IntMap.Strict qualified as IntMap
@@ -95,13 +97,20 @@ main = do
   hSetBuffering stdout LineBuffering
   args <- getArgs
   case args of
-    [] -> playChart defaultChart
-    ["play"] -> playChart defaultChart
+    [] -> playChart bgmBytes defaultChart
+    ["play"] -> playChart bgmBytes defaultChart
     ["play", path] -> do
       bytes <- BC.readFile path
       case parseChart bytes of
         Left err -> die' (path ++ ": " ++ err)
-        Right cf -> playChart cf
+        Right cf -> do
+          song <- case chartSongPath path cf of
+            Nothing -> pure bgmBytes
+            Just songPath ->
+              try (BC.readFile songPath) >>= \case
+                Left err -> die' (path ++ ": cannot read the song " ++ songPath ++ ": " ++ show (err :: IOException))
+                Right audio -> pure audio
+          playChart song cf
     ["calibrate"] -> withGLFW (calibrate Manual)
     ["calibrate", "--auto"] -> withGLFW (calibrate Auto)
     ["license"] -> BC.putStr fontLicense
@@ -111,16 +120,17 @@ main = do
 die' :: String -> IO a
 die' message = hPutStrLn stderr message >> exitFailure
 
--- | Check that the game has a key for every lane of the chart, then play it.
-playChart :: ChartFile -> IO ()
-playChart cf
+-- | Check that the game has a key for every lane of the chart, then play it
+-- with the given song (the bytes of an audio file).
+playChart :: ByteString -> ChartFile -> IO ()
+playChart song cf
   | chartLanes cf > length laneKeys =
       die' ("the chart has " ++ show (chartLanes cf) ++ " lanes, but the game has " ++ show (length laneKeys) ++ " lane keys")
-  | otherwise = withGLFW (game (chartNotes cf))
+  | otherwise = withGLFW (game song (chartNotes cf))
 
--- | Play a chart.
-game :: [Note] -> IO ()
-game notes = withAudio bgmBytes $ \audio -> do
+-- | Play a chart with a song.
+game :: ByteString -> [Note] -> IO ()
+game song notes = withAudio song $ \audio -> do
   resolvedRef <- newIORef IntMap.empty
   scoreRef <- newIORef initialScore
   -- The last resolution, and the song time it was given at.
