@@ -54,8 +54,6 @@
             pkgs.libxinerama
           ];
 
-          ghcPackages = pkgs.haskell.packages.ghc912;
-
           TENPO_FINAL_DRV = config.haskellProjects.default.outputs.packages.tenpo.package;
         in
         {
@@ -84,45 +82,23 @@
           };
 
           haskellProjects.default = {
-            basePackages = ghcPackages;
+            basePackages = pkgs.haskell.packages.ghc912;
 
-            settings =
-              lib.genAttrs
-                [
-                  "tenpo"
-                  "tenpo-ecs"
-                  "tenpo-ecs-gl"
-                  "tenpo-ecs-glfw"
-                  "tenpo-ecs-transform"
-                ]
-                # The test suites find their tests with tasty-discover while they
-                # are built. It is the same tool that the dev shell puts on PATH,
-                # so that cabal does not fetch and build its own.
-                (
-                  _: {
-                    extraTestToolDepends = [ ghcPackages.tasty-discover ];
-                  }
-                )
-              // {
-                # On darwin, OpenAL.cabal links Apple's OpenAL.framework, while
-                # freealut links openal-soft. Mixing the two leaves the AL calls
-                # without a current context, so link openal-soft here as well.
-                OpenAL = lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
-                  custom = pkgs.haskell.lib.compose.overrideCabal (drv: {
-                    postPatch = (drv.postPatch or "") + ''
-                      substituteInPlace OpenAL.cabal \
-                        --replace-fail "frameworks: OpenAL" "extra-libraries: openal"
-                    '';
-                  });
-                };
-              };
+            # On darwin, OpenAL.cabal links Apple's OpenAL.framework, while
+            # freealut links openal-soft. Mixing the two leaves the AL calls
+            # without a current context, so link openal-soft here as well.
+            settings.OpenAL = lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+              custom = pkgs.haskell.lib.compose.overrideCabal (drv: {
+                postPatch = (drv.postPatch or "") + ''
+                  substituteInPlace OpenAL.cabal \
+                    --replace-fail "frameworks: OpenAL" "extra-libraries: openal"
+                '';
+              });
+            };
 
             devShell = {
               enable = true;
               hoogle = true;
-              tools = hp: {
-                tasty-discover = hp.tasty-discover; # Finds the tests of the test suites
-              };
               mkShellArgs = {
                 inherit buildInputs nativeBuildInputs;
               };

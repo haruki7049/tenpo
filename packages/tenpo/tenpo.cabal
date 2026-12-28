@@ -41,10 +41,10 @@ executable tenpo
     , unix
 
 test-suite tenpo-test
-  import:           warnings
-  type:             exitcode-stdio-1.0
-  main-is:          Driver.hs
-  hs-source-dirs:   test src
+  import:             warnings
+  type:               exitcode-stdio-1.0
+  main-is:            Driver.hs
+  hs-source-dirs:     test src
   other-modules:
     Assets
     Audio
@@ -59,10 +59,10 @@ test-suite tenpo-test
     Stats
     StatsTest
 
-  default-language: GHC2024
+  default-language:   GHC2024
 
   -- The main that tasty-discover generates imports Prelude without a list.
-  ghc-options:      -Wno-missing-import-lists
+  ghc-options:        -Wno-missing-import-lists
   build-depends:
     , ALUT
     , base
@@ -76,3 +76,5 @@ test-suite tenpo-test
     , tenpo-ecs
     , tenpo-ecs-gl
     , tenpo-ecs-glfw
+
+  build-tool-depends: tasty-discover:tasty-discover
