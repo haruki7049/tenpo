@@ -49,6 +49,7 @@ The operating system and the compositor are not part of this path, so their dela
 ## How it works
 
 - The game clock is the song clock of `src/Clock.hs`: a monotonic clock anchored to the audio start, with its offset to the OpenAL playback position (`secOffset`) averaged over many readings. The raw position moves in steps of about 5.33 ms; the song clock does not. Notes are placed from it, and judged against it.
+- The font (`assets/MPLUS2-Regular.ttf`, SIL OFL 1.1) and its license (`assets/OFL.txt`) are embedded too (`src/Assets.hs`); `tenpo license` prints the license. The game draws the fixed text `tenpo` with it at the top left.
 - The song and the hit sound are embedded in the executable with `file-embed` (`assets/bgm.wav`, `assets/hit.wav`) and decoded by ALUT. The executable does not read `assets/` at run time.
 - `src/Chart.hs` holds the chart and the judgement logic, and `src/Stats.hs` the statistics of the calibration. It is pure: it has no IO and no engine types.
 - `src/Audio.hs` wraps OpenAL. `app/Main.hs` is the game loop.
@@ -62,7 +63,7 @@ An audio device and an OpenGL-capable display are needed to play.
 
 - The chart is written in `Chart.hs`; there is no chart file format yet.
 - The song is a generated test tone.
-- There is no score, combo or on-screen text.
+- There is no score or combo, and the only on-screen text is a fixed `tenpo`.
 
 ## About the numbers of `calibrate --auto`
 

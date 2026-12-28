@@ -2,11 +2,13 @@
 
 module Main (main) where
 
+import Assets (fontBytes, fontLicense)
 import Audio (bgmBytes, playHit, songFinished, songPosition, startSong, withAudio)
 import Calibrate (Mode (Auto, Manual), calibrate)
 import Chart (Note (Note, noteLane, noteTime), Resolution (Hit, Missed), chart, expired, pressLane)
 import Control.Monad (forM_, when)
 import Control.Monad.IO.Class (liftIO)
+import Data.ByteString.Char8 qualified as BC
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.IntMap.Strict qualified as IntMap
 import Data.Maybe (fromMaybe)
@@ -17,10 +19,13 @@ import Tenpo.ECS (Component, Parent (Parent), Query, bundle, query, queryMapWith
 import Tenpo.ECS qualified as ECS
 import Tenpo.ECS.GL.D2
   ( Rectangle (Rectangle),
+    Text (Text),
     Transform (transformTranslation),
     Transform2D,
     V2 (V2),
     color,
+    loadFont,
+    printableAscii,
     render,
     transform2d,
   )
@@ -64,7 +69,8 @@ main = do
     [] -> withGLFW game
     ["calibrate"] -> withGLFW (calibrate Manual)
     ["calibrate", "--auto"] -> withGLFW (calibrate Auto)
-    _ -> hPutStrLn stderr "usage: tenpo [calibrate [--auto]]" >> exitFailure
+    ["license"] -> BC.putStr fontLicense
+    _ -> hPutStrLn stderr "usage: tenpo [calibrate [--auto] | license]" >> exitFailure
 
 game :: IO ()
 game = withAudio bgmBytes $ \audio -> do
@@ -96,6 +102,15 @@ game = withAudio bgmBytes $ \audio -> do
           <> bundle (color (if even lane then 0.2 else 1) 0.6 (if even lane then 1 else 0.2) 1)
           <> bundle (Parent windowEntity)
           <> bundle (NoteRef i)
+
+    -- The glyph texture needs the OpenGL context, which the window now has.
+    font <- liftIO (loadFont fontBytes 32 printableAscii)
+    _ <-
+      spawn $
+        bundle (Text font "tenpo")
+          <> bundle (transform2d {transformTranslation = V2 20 550} :: Transform2D)
+          <> bundle (color 1 1 1 1)
+          <> bundle (Parent windowEntity)
 
     liftIO $ do
       putStrLn "Keys: D F J K. Escape quits."
