@@ -1,6 +1,6 @@
 module Main (main) where
 
-import Tenpo.ECS (Parent (Parent), bundle, runAccess_, spawn)
+import Tenpo.ECS (Parent (Parent), bundle, despawn, insert, runAccess_, spawn)
 import Tenpo.ECS.Transform
   ( Transform (Transform, transformRotation, transformScale, transformTranslation),
     Transform2D,
@@ -94,6 +94,43 @@ main = hspec $ do
         child <- spawn (bundle (at 5 5) <> bundle (Parent parent))
         globalTransform2D child
       result `shouldBe` at 5 5
+
+    it "follows a change of the parent" $ do
+      result <- runAccess_ $ do
+        p1 <- spawn (bundle (at 100 0))
+        p2 <- spawn (bundle (at 0 50))
+        child <- spawn (bundle (at 1 1) <> bundle (Parent p1))
+        before <- globalTransform2D child
+        insert child (bundle (Parent p2))
+        after <- globalTransform2D child
+        pure (before, after)
+      result `shouldBe` (at 101 1, at 1 51)
+
+    it "follows a change of the parent transform" $ do
+      result <- runAccess_ $ do
+        parent <- spawn (bundle (at 10 10))
+        child <- spawn (bundle (at 1 2) <> bundle (Parent parent))
+        before <- globalTransform2D child
+        insert parent (bundle (at 20 30))
+        after <- globalTransform2D child
+        pure (before, after)
+      result `shouldBe` (at 11 12, at 21 32)
+
+    it "treats a despawned parent as the identity" $ do
+      result <- runAccess_ $ do
+        parent <- spawn (bundle (at 100 100))
+        child <- spawn (bundle (at 3 4) <> bundle (Parent parent))
+        despawn parent
+        globalTransform2D child
+      result `shouldBe` at 3 4
+
+    it "gives siblings the same base and their own offsets" $ do
+      result <- runAccess_ $ do
+        parent <- spawn (bundle (at 10 20))
+        a <- spawn (bundle (at 1 0) <> bundle (Parent parent))
+        b <- spawn (bundle (at 0 1) <> bundle (Parent parent))
+        (,) <$> globalTransform2D a <*> globalTransform2D b
+      result `shouldBe` (at 11 20, at 10 21)
 
     it "applies the rotation of an ancestor" $ do
       result <- runAccess_ $ do
