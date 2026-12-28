@@ -1,8 +1,13 @@
+-- The monoid laws are what these tests check, so hlint must not simplify them.
+{- HLINT ignore "Monoid law, left identity" -}
+{- HLINT ignore "Monoid law, right identity" -}
+
 module Main (main) where
 
 import Control.Monad.IO.Class (liftIO)
 import Data.IORef (IORef, atomicModifyIORef', atomicWriteIORef, newIORef, readIORef)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (catMaybes)
 import Data.Set qualified as Set
 import Tenpo.ECS (Access, runAccess_, spawn)
 import Tenpo.ECS qualified as ECS
@@ -29,6 +34,8 @@ import Tenpo.ECS.GLFW
     updateInput,
   )
 import Test.Hspec (describe, hspec, it, shouldBe)
+import Test.Hspec.QuickCheck (prop)
+import Test.QuickCheck (Gen, choose, elements, forAll, listOf)
 
 -- | A window without a GLFW window behind it. 'injectKey' only touches the key
 -- states and the clock, so the handle is never forced. The clock gives 1, 2,
@@ -88,6 +95,20 @@ main = hspec $ do
           (Set.fromList [Key'A, Key'D])
           (Set.fromList [Key'D])
           (Map.fromList [(Key'A, 2), (Key'D, 9)])
+
+  describe "properties" $ do
+    prop "KeyStates is a monoid" $
+      forAll ((,,) <$> genStates <*> genStates <*> genStates) $ \(a, b, c) ->
+        (a <> b) <> c == a <> (b <> c) && mempty <> a == a && a <> mempty == a
+    prop "Keys is a monoid" $
+      forAll ((,,) <$> genKeys <*> genKeys <*> genKeys) $ \(a, b, c) ->
+        (a <> b) <> c == a <> (b <> c) && mempty <> a == a && a <> mempty == a
+    prop "the press time of a combined KeyStates is the earlier one" $
+      forAll ((,) <$> genStates <*> genStates) $ \(a, b) ->
+        and
+          [ Map.lookup k (keysPressTimes (a <> b)) == Just (minimum (catMaybes [Map.lookup k (keysPressTimes a), Map.lookup k (keysPressTimes b)]))
+          | k <- Map.keys (keysPressTimes a <> keysPressTimes b)
+          ]
 
   describe "injectKey" $ do
     it "records a press with the time of the clock" $ do
@@ -214,3 +235,17 @@ main = hspec $ do
       cursor `shouldBe` Just (Cursor 12.5 7)
   where
     shouldBe' action expected = action >>= (`shouldBe` expected)
+
+genKey :: Gen Key
+genKey = elements [minBound .. maxBound]
+
+genStates :: Gen KeyStates
+genStates =
+  KeyStates
+    . Set.fromList
+    <$> listOf genKey
+    <*> (Set.fromList <$> listOf genKey)
+    <*> (Map.fromList <$> listOf ((,) <$> genKey <*> (fromIntegral <$> choose (0, 100 :: Int))))
+
+genKeys :: Gen Keys
+genKeys = Keys . Set.fromList <$> listOf genKey <*> genStates
