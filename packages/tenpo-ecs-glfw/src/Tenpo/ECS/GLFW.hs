@@ -40,6 +40,7 @@ import Control.Monad.IO.Class (MonadIO, liftIO)
 import Data.IORef (IORef, atomicModifyIORef', atomicWriteIORef, newIORef, readIORef)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Vector qualified as V
@@ -248,8 +249,8 @@ injectKey raw = recordKey (rawWindowClock raw) (rawWindowKeyStates raw)
 -- 'Keys' and 'Cursor'.
 updateInput :: (MonadIO m) => (EntityID, RawWindow) -> Access m ()
 updateInput (e, raw) = do
-  collected <- liftIO (atomicModifyIORef' (rawWindowKeyStates raw) (\s -> (mempty, s)))
-  previous <- maybe mempty id <$> lookupComponent e
+  collected <- liftIO (atomicModifyIORef' (rawWindowKeyStates raw) (mempty,))
+  previous <- fromMaybe mempty <$> lookupComponent e
   insertComponent
     e
     Keys

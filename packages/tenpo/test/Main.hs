@@ -2,6 +2,7 @@ module Main (main) where
 
 import Chart (Judgement (Good, Great, Perfect), Note (Note), Resolution (Hit, Missed), expired, judgeDelta, pressLane)
 import Clock (startClock, stepClock)
+import Data.Bifunctor (bimap)
 import Data.IntMap.Strict qualified as IntMap
 import Stats (Summary (Summary), linearFit, nearestSigned, positiveSteps, summarize)
 import Test.Hspec (describe, hspec, it, shouldBe)
@@ -28,7 +29,7 @@ main = hspec $ do
 
   describe "Stats.linearFit" $ do
     it "finds an exact line" $
-      fmap (\(a, b) -> (round3 a, round3 b)) (linearFit [(100, 203), (101, 205), (103, 209)]) `shouldBe` Just (2, 3)
+      fmap (bimap round3 round3) (linearFit [(100, 203), (101, 205), (103, 209)]) `shouldBe` Just (2, 3)
     it "needs two distinct x values" $ do
       linearFit [(1, 1)] `shouldBe` Nothing
       linearFit [(1, 1), (1, 2)] `shouldBe` Nothing

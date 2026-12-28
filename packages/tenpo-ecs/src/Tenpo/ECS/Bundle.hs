@@ -20,4 +20,4 @@ instance (Monad m) => Monoid (BundleT m) where
 
 -- | A bundle of a single component.
 bundle :: (Component m a) => a -> BundleT m
-bundle component = BundleT (\e -> insertComponent e component)
+bundle component = BundleT (`insertComponent` component)

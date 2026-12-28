@@ -46,7 +46,7 @@ instance (Monad m) => Component m Triangle
 -- | The corners of a rectangle, counter-clockwise.
 rectangleVertices :: Rectangle -> [(Float, Float)]
 rectangleVertices (Rectangle w h) =
-  [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]
+  [((-w) / 2, (-h) / 2), (w / 2, (-h) / 2), (w / 2, h / 2), ((-w) / 2, h / 2)]
 
 -- | A triangle fan: the center, then the rim, closed back at the start.
 circleVertices :: Circle -> [(Float, Float)]

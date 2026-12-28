@@ -90,7 +90,7 @@ songPosition :: Audio -> IO Double
 songPosition a = do
   raw <- songPositionRaw a
   now <- monotonicSeconds
-  atomicModifyIORef' (audioClock a) $ \state -> case state of
+  atomicModifyIORef' (audioClock a) $ \case
     Nothing -> (Nothing, raw)
     Just s -> let (s', position) = stepClock raw now s in (Just s', position)
 

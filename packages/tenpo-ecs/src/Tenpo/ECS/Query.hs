@@ -18,6 +18,8 @@ module Tenpo.ECS.Query
   )
 where
 
+import Control.Monad (void)
+import Data.Bifunctor (bimap, first)
 import Data.Proxy (Proxy (Proxy))
 import Data.Set (Set)
 import Data.Set qualified as Set
@@ -36,7 +38,7 @@ data Query m a = Query
 
 instance (Functor m) => Functor (Query m) where
   fmap f (Query needs run) =
-    Query needs (\world e -> fmap (fmap (\(a, writes) -> (f a, writes))) (run world e))
+    Query needs (\world e -> fmap (fmap (first f)) (run world e))
 
 instance (Monad m) => Applicative (Query m) where
   pure a = Query Set.empty (\_ _ -> pure (Just (a, pure ())))
@@ -47,7 +49,7 @@ instance (Monad m) => Applicative (Query m) where
         Nothing -> pure Nothing
         Just (f, writesF) -> do
           resultA <- runA world e
-          pure (fmap (\(a, writesA) -> (f a, writesF >> writesA)) resultA)
+          pure (fmap (bimap f (writesF >>)) resultA)
 
 -- | Restricts which entities a query runs on.
 data QueryFilter = QueryFilter
@@ -78,7 +80,7 @@ query :: forall m a. (Component m a) => Query m a
 query =
   Query
     (Set.singleton (typeRep (Proxy @a)))
-    (\world e -> pure (fmap (\a -> (a, pure ())) (lookupRaw world e)))
+    (\world e -> pure (fmap (,pure ()) (lookupRaw world e)))
 
 -- | Read a component if the entity has one.
 queryMaybe :: forall m a. (Component m a) => Query m (Maybe a)
@@ -115,7 +117,7 @@ queryMapWithM f (Query needs run) =
 
 -- | Like 'queryMapWith', ignoring the new value.
 queryMapWith_ :: (Component m b) => (a -> b -> b) -> Query m a -> Query m ()
-queryMapWith_ f q = () <$ queryMapWith f q
+queryMapWith_ f q = void (queryMapWith f q)
 
 -- | Keep only the entities whose value satisfies the predicate.
 queryFilter :: (Monad m) => (a -> Bool) -> Query m a -> Query m a
