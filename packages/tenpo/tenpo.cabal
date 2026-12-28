@@ -60,8 +60,10 @@ test-suite tenpo-test
     , bytestring
     , containers
     , file-embed
-    , hspec
     , QuickCheck
+    , tasty
+    , tasty-hunit
+    , tasty-quickcheck
     , tenpo-ecs
     , tenpo-ecs-gl
     , tenpo-ecs-glfw
