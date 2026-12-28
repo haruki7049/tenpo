@@ -1,8 +1,10 @@
 module Main (main) where
 
 import Data.Map.Strict qualified as Map
+import Tenpo.ECS.GL.D2.Shape (Circle (Circle), Rectangle (Rectangle), Triangle (Triangle), circleVertices, rectangleVertices, triangleVertices)
 import Tenpo.ECS.GL.Font (GlyphInfo (GlyphInfo))
 import Tenpo.ECS.GL.Font.Atlas (nextPowerOfTwo, packShelves)
+import Tenpo.ECS.GL.Material (Material (SolidColor), color)
 import Tenpo.ECS.GL.Text (PlacedGlyph (PlacedGlyph), layoutText, textAdvance)
 import Test.Hspec (describe, hspec, it, shouldBe, shouldSatisfy)
 
@@ -49,6 +51,33 @@ main = hspec $ do
   describe "Text.textAdvance" $
     it "adds the advances" $
       textAdvance glyphOf "a b" `shouldBe` 24
+  describe "Text.textAdvance, more" $
+    it "ignores control characters" $
+      textAdvance glyphOf "a\nb" `shouldBe` 16
+
+  describe "Shape" $ do
+    it "lists the corners of a rectangle counter-clockwise from the lower left" $
+      rectangleVertices (Rectangle 4 2) `shouldBe` [(-2, -1), (2, -1), (2, 1), (-2, 1)]
+    it "centers a rectangle on the origin" $ do
+      let vs = rectangleVertices (Rectangle 10 6)
+      (sum (map fst vs), sum (map snd vs)) `shouldBe` (0, 0)
+    it "keeps the corners of a triangle in order" $
+      triangleVertices (Triangle 0 0 1 0 0 1) `shouldBe` [(0, 0), (1, 0), (0, 1)]
+    it "makes a fan of the center and the closed rim for a circle" $ do
+      let vs = circleVertices (Circle 5 8)
+      length vs `shouldBe` 10
+      take 1 vs `shouldBe` [(0, 0)]
+      all (\(x, y) -> abs (sqrt (x * x + y * y) - 5) < 1e-4) (drop 1 vs) `shouldBe` True
+      let (x0, y0) = vs !! 1
+          (xn, yn) = last vs
+      (abs (x0 - xn) < 1e-4 && abs (y0 - yn) < 1e-4) `shouldBe` True
+    it "uses at least three segments for a circle" $ do
+      length (circleVertices (Circle 1 0)) `shouldBe` 5
+      length (circleVertices (Circle 1 (-4))) `shouldBe` 5
+
+  describe "Material.color" $
+    it "makes a solid color" $
+      color 1 0.5 0 1 `shouldBe` SolidColor 1 0.5 0 1
   where
     -- 'a' and 'b': 6 wide, 8 high, bearing (1, 7), advance 8. ' ' has no pixels.
     glyphOf ' ' = GlyphInfo 8 0 0 0 0 0 0

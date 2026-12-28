@@ -26,3 +26,16 @@ library
     , GLFW-b      >=3
     , tenpo-ecs
     , vector
+
+test-suite tenpo-ecs-glfw-test
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  main-is:          Main.hs
+  hs-source-dirs:   test
+  default-language: GHC2024
+  build-depends:
+    , base
+    , containers
+    , hspec
+    , tenpo-ecs
+    , tenpo-ecs-glfw
