@@ -10,6 +10,8 @@ import Tenpo.ECS.Transform
     transform2d,
   )
 import Test.Hspec (describe, hspec, it, shouldBe)
+import Test.Hspec.QuickCheck (prop)
+import Test.QuickCheck (Gen, choose, forAll)
 
 at :: Int -> Int -> Transform2D
 at x y = transform2d {transformTranslation = V2 x y}
@@ -49,6 +51,26 @@ main = hspec $ do
       let parent = transform2d {transformScale = V2 2 1, transformRotation = 90}
       transformTranslation (composeTransform2D parent (at 10 0)) `shouldBe` V2 0 20
 
+  describe "properties" $ do
+    prop "an identity parent leaves a child alone" $
+      forAll genTransform $
+        \c -> composeTransform2D transform2d c == c
+    prop "an identity child gives the parent back" $
+      forAll genTransform $
+        \p -> composeTransform2D p transform2d == p
+    prop "scales multiply and rotations add" $
+      forAll ((,) <$> genTransform <*> genTransform) $ \(p, c) ->
+        let r = composeTransform2D p c
+         in transformScale r == transformScale p * transformScale c && transformRotation r == transformRotation p + transformRotation c
+    prop "without rotation and scale, translations add" $
+      forAll ((,,,) <$> genInt <*> genInt <*> genInt <*> genInt) $ \(px, py, cx, cy) ->
+        composeTransform2D (at px py) (at cx cy) == at (px + cx) (py + cy)
+    prop "a parent translation moves the child translation by exactly that much" $
+      forAll ((,,) <$> genInt <*> genInt <*> genTransform) $ \(px, py, c) ->
+        let V2 cx cy = transformTranslation c
+            V2 rx ry = transformTranslation (composeTransform2D (at px py) c)
+         in (rx, ry) == (px + cx, py + cy)
+
   describe "globalTransform2D" $ do
     it "is the identity for an entity without a transform or a parent" $ do
       result <- runAccess_ (spawn mempty >>= globalTransform2D)
@@ -80,3 +102,17 @@ main = hspec $ do
         child <- spawn (bundle (at 10 0) <> bundle (Parent parent))
         globalTransform2D child
       result `shouldBe` (at 0 10) {transformRotation = 90}
+
+genInt :: Gen Int
+genInt = choose (-100, 100)
+
+-- | Quarters, so that products of scales stay exact.
+genQuarter :: Gen Float
+genQuarter = (/ 4) . fromIntegral <$> choose (-8, 8 :: Int)
+
+genTransform :: Gen Transform2D
+genTransform =
+  Transform
+    <$> (V2 <$> genInt <*> genInt)
+    <*> (V2 <$> genQuarter <*> genQuarter)
+    <*> (fromIntegral <$> choose (0, 360 :: Int))
