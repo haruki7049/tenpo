@@ -1,8 +1,9 @@
 module Main (main) where
 
+import Data.ByteString qualified as B
 import Data.Map.Strict qualified as Map
 import Tenpo.ECS.GL.D2.Shape (Circle (Circle), Rectangle (Rectangle), Triangle (Triangle), circleVertices, rectangleVertices, triangleVertices)
-import Tenpo.ECS.GL.Font (GlyphInfo (GlyphInfo))
+import Tenpo.ECS.GL.Font (GlyphInfo (GlyphInfo), composeAtlas)
 import Tenpo.ECS.GL.Font.Atlas (nextPowerOfTwo, packShelves)
 import Tenpo.ECS.GL.Material (Material (SolidColor), color)
 import Tenpo.ECS.GL.Text (PlacedGlyph (PlacedGlyph), layoutText, textAdvance)
@@ -35,6 +36,21 @@ main = hspec $ do
       Map.lookup ' ' positions `shouldBe` Just (0, 0)
     it "fails when a bitmap is wider than the atlas" $
       packShelves 4 [('a', (4, 4))] `shouldBe` Nothing
+
+  describe "Font.composeAtlas" $ do
+    it "has one byte per pixel and starts empty" $ do
+      B.length (composeAtlas 4 3 []) `shouldBe` 12
+      B.unpack (composeAtlas 4 3 []) `shouldBe` replicate 12 0
+    it "copies a bitmap row by row to its place" $
+      B.unpack (composeAtlas 4 3 [(GlyphInfo 0 0 0 2 2 1 1, B.pack [1, 2, 3, 4])])
+        `shouldBe` [0, 0, 0, 0, 0, 1, 2, 0, 0, 3, 4, 0]
+    it "places two bitmaps side by side without mixing them" $
+      B.unpack (composeAtlas 4 2 [(GlyphInfo 0 0 0 2 2 0 0, B.pack [1, 2, 3, 4]), (GlyphInfo 0 0 0 2 2 2 0, B.pack [5, 6, 7, 8])])
+        `shouldBe` [1, 2, 5, 6, 3, 4, 7, 8]
+    it "fills the first and the last pixel of the atlas" $
+      B.unpack (composeAtlas 3 2 [(GlyphInfo 0 0 0 3 2 0 0, B.pack [1 .. 6])]) `shouldBe` [1 .. 6]
+    it "ignores a glyph without pixels" $
+      B.unpack (composeAtlas 2 2 [(GlyphInfo 8 0 0 0 0 0 0, B.empty)]) `shouldBe` [0, 0, 0, 0]
 
   describe "Text.layoutText" $ do
     it "moves the pen by the advance and applies the bearings" $

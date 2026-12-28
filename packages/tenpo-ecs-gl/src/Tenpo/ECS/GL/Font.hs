@@ -10,6 +10,7 @@ module Tenpo.ECS.GL.Font
     fontGlyph,
     fontTexture,
     fontAtlasSize,
+    composeAtlas,
   )
 where
 
