@@ -43,3 +43,16 @@ Then:
 - Only one window is supported.
 - Creating a window needs `withGLFW`; without it, spawning a `Window` fails.
 - Key presses are stamped with `windowClock` inside the key callback. It runs on the main thread (and on the thread that calls `injectKey`), so it must be cheap and safe to call from any thread. How precise the stamp is depends on the clock you pass.
+
+## Benchmarks
+
+```console
+cabal bench tenpo-ecs-glfw
+```
+
+The numbers depend on the machine, so no results are kept in the repository. To compare a change, save the numbers before it and compare after it:
+
+```console
+cabal bench tenpo-ecs-glfw --benchmark-options='--csv before.csv'
+cabal bench tenpo-ecs-glfw --benchmark-options='--baseline before.csv'
+```

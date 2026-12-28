@@ -59,3 +59,16 @@ Transforms are composed along the `Parent` chain, and the rotation is in degrees
 
 Meshes, images, sprites and sprite sheets, and text.
 Shapes are drawn grouped by type, so the draw order between types is fixed: rectangles, then circles, then triangles.
+
+## Benchmarks
+
+```console
+cabal bench tenpo-ecs-gl
+```
+
+The numbers depend on the machine, so no results are kept in the repository. To compare a change, save the numbers before it and compare after it:
+
+```console
+cabal bench tenpo-ecs-gl --benchmark-options='--csv before.csv'
+cabal bench tenpo-ecs-gl --benchmark-options='--baseline before.csv'
+```

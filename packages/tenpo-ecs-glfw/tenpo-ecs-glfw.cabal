@@ -52,3 +52,16 @@ test-suite tenpo-ecs-glfw-test
     , tenpo-ecs-glfw
 
   build-tool-depends: tasty-discover:tasty-discover
+
+benchmark tenpo-ecs-glfw-bench
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  main-is:          Main.hs
+  hs-source-dirs:   bench
+  default-language: GHC2024
+  build-depends:
+    , base
+    , deepseq
+    , tasty-bench
+    , tenpo-ecs
+    , tenpo-ecs-glfw
