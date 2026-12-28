@@ -16,7 +16,7 @@ main = hspec $ do
 
   describe "Atlas.packShelves" $ do
     it "fills a row before starting the next" $ do
-      let Just (height, positions) = packShelves 10 [('a', (4, 4)), ('b', (4, 4)), ('c', (4, 4))]
+      Just (height, positions) <- pure (packShelves 10 [('a', (4, 4)), ('b', (4, 4)), ('c', (4, 4))])
       height `shouldBe` 10
       Map.elems positions `shouldSatisfy` (\ps -> length ps == 3)
       Map.lookup 'a' positions `shouldBe` Just (0, 0)
@@ -24,13 +24,13 @@ main = hspec $ do
       Map.lookup 'c' positions `shouldBe` Just (0, 5)
     it "never overlaps two bitmaps" $ do
       let sizes = [(c, (w, h)) | (c, w, h) <- zip3 ['a' ..] [3, 7, 5, 2, 9, 4, 6, 8, 3, 5] [4, 9, 2, 6, 3, 8, 5, 7, 6, 2]]
-          Just (height, positions) = packShelves 20 sizes
-          rects = [(x, y, w, h) | (c, (w, h)) <- sizes, Just (x, y) <- [Map.lookup c positions]]
+      Just (height, positions) <- pure (packShelves 20 sizes)
+      let rects = [(x, y, w, h) | (c, (w, h)) <- sizes, Just (x, y) <- [Map.lookup c positions]]
           overlap (x1, y1, w1, h1) (x2, y2, w2, h2) = x1 < x2 + w2 && x2 < x1 + w1 && y1 < y2 + h2 && y2 < y1 + h1
       [(a, b) | (i, a) <- zip [0 :: Int ..] rects, (j, b) <- zip [0 ..] rects, i < j, overlap a b] `shouldBe` []
       all (\(x, y, w, h) -> x + w <= 20 && y + h <= height) rects `shouldBe` True
     it "places bitmaps without pixels at the origin and gives them no room" $ do
-      let Just (height, positions) = packShelves 10 [(' ', (0, 0)), ('a', (4, 4))]
+      Just (height, positions) <- pure (packShelves 10 [(' ', (0, 0)), ('a', (4, 4))])
       height `shouldBe` 5
       Map.lookup ' ' positions `shouldBe` Just (0, 0)
     it "fails when a bitmap is wider than the atlas" $
