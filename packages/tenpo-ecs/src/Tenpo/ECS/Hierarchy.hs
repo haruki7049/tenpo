@@ -19,17 +19,22 @@ newtype Children = Children {unChildren :: Set EntityID}
   deriving (Eq, Show)
 
 instance (MonadIO m) => Component m Parent where
+  {-# INLINEABLE componentOnInsert #-}
+  {-# INLINEABLE componentOnChange #-}
+  {-# INLINEABLE componentOnRemove #-}
   componentOnInsert child (Parent parent) = addChild parent child
   componentOnChange child (Parent old) (Parent new) = removeChild old child >> addChild new child
   componentOnRemove child (Parent parent) = removeChild parent child
 
 instance (MonadIO m) => Component m Children
 
+{-# INLINEABLE addChild #-}
 addChild :: (MonadIO m) => EntityID -> EntityID -> Access m ()
 addChild parent child = do
   existing <- lookupComponent parent
   insertComponent parent (Children (Set.insert child (maybe Set.empty unChildren existing)))
 
+{-# INLINEABLE removeChild #-}
 removeChild :: (MonadIO m) => EntityID -> EntityID -> Access m ()
 removeChild parent child = do
   existing <- lookupComponent parent

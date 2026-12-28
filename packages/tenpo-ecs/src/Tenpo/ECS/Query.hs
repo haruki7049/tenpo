@@ -41,10 +41,13 @@ data Query m a = Query
   }
 
 instance (Functor m) => Functor (Query m) where
+  {-# INLINEABLE fmap #-}
   fmap f (Query needs prepare) =
     Query needs (fmap (\run e -> fmap (fmap (first f)) (run e)) . prepare)
 
 instance (Monad m) => Applicative (Query m) where
+  {-# INLINEABLE pure #-}
+  {-# INLINEABLE (<*>) #-}
   pure a = Query Set.empty (\_ -> pure (\_ -> pure (Just (a, pure ()))))
   Query needsF prepareF <*> Query needsA prepareA =
     Query (needsF <> needsA) $ \world -> do

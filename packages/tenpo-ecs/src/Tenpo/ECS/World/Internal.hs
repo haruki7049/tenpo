@@ -61,6 +61,7 @@ instance MonadTrans Access where
   lift = Access . lift
 
 -- | A world without entities.
+{-# INLINEABLE newWorld #-}
 newWorld :: (MonadIO m) => m (World m)
 newWorld =
   liftIO $
@@ -71,12 +72,15 @@ newWorld =
       <*> newIORef Map.empty
 
 -- | Run an 'Access' on a world. The world keeps what the access did.
+{-# INLINEABLE runAccess #-}
 runAccess :: Access m a -> World m -> m a
 runAccess access = runReaderT (unAccess access)
 
 -- | Run an 'Access' on a new, empty world.
+{-# INLINEABLE runAccess_ #-}
 runAccess_ :: (MonadIO m) => Access m a -> m a
 runAccess_ access = newWorld >>= runAccess access
 
+{-# INLINEABLE askWorld #-}
 askWorld :: (Monad m) => Access m (World m)
 askWorld = Access ask
