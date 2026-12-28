@@ -1,10 +1,16 @@
 module Main (main) where
 
+import Audio (metronomeBytes)
+import Calibrate (autoTimes, clickTimes, matchWindow)
 import Chart (Judgement (Good, Great, Perfect), Note (Note, noteLane, noteTime), Resolution (Hit, Missed), chart, expired, judgeDelta, pressLane)
 import Clock (startClock, stepClock)
 import Data.Bifunctor (bimap)
+import Data.Bits ((.&.))
+import Data.ByteString qualified as B
+import Data.Int (Int16)
 import Data.IntMap.Strict qualified as IntMap
 import Data.Maybe (isJust)
+import Data.Word (Word16)
 import Stats (Summary (Summary), linearFit, nearestSigned, positiveSteps, summarize)
 import Test.Hspec (describe, hspec, it, shouldBe)
 
@@ -102,6 +108,33 @@ main = hspec $ do
              in not (pressable && gone)
       all check deltas `shouldBe` True
 
+  describe "Calibrate.clickTimes" $ do
+    it "has sixteen clicks every half second from one second" $
+      clickTimes `shouldBe` [1.0 + 0.5 * fromIntegral k | k <- [0 .. 15 :: Int]]
+    it "keeps the match windows of neighbouring clicks apart" $
+      all (\(a, b) -> b - a >= 2 * matchWindow) (zip clickTimes (drop 1 clickTimes)) `shouldBe` True
+    it "matches the clicks in assets/metronome.wav" $ do
+      let rate = fromIntegral (le32 metronomeBytes 24) :: Double
+          peak from to = maximum [abs (sample metronomeBytes i) | i <- [floor (from * rate) .. floor (to * rate) - 1]]
+          loud = [peak t (t + 0.05) | t <- clickTimes]
+          quiet = [peak (t + 0.2) (t + 0.3) | t <- clickTimes]
+      -- the file is canonical 16-bit mono PCM with a 44 byte header
+      le32 metronomeBytes 16 `shouldBe` 16
+      (le32 metronomeBytes 20 .&. 0xffff, le32 metronomeBytes 22 .&. 0xffff) `shouldBe` (1, 1)
+      minimum loud > 10 * maximum quiet `shouldBe` True
+    it "has no click that the file ends before" $
+      let seconds = fromIntegral (B.length metronomeBytes - 44) / 2 / fromIntegral (le32 metronomeBytes 24) :: Double
+       in last clickTimes < seconds `shouldBe` True
+
+  describe "Calibrate.autoTimes" $ do
+    it "has forty presses in time order" $ do
+      length autoTimes `shouldBe` 40
+      and (zipWith (<) autoTimes (drop 1 autoTimes)) `shouldBe` True
+    it "leaves room for the release after every press" $
+      all (\(a, b) -> b - a > 0.1) (zip autoTimes (drop 1 autoTimes)) `shouldBe` True
+    it "adds an offset of less than one frame to a 200 ms grid" $
+      all (\(k, t) -> let o = t - (1.0 + 0.2 * k) in o >= 0 && o < 0.0166 + 1e-9) (zip [0 ..] autoTimes) `shouldBe` True
+
   describe "Clock.stepClock" $ do
     it "starts from the first raw reading" $
       snd (stepClock 0.5 100.5 (startClock 100)) `shouldBe` 0.5
@@ -134,3 +167,14 @@ simulate n = go (startClock 100) (map frame [1 .. n])
     go state (now : rest) =
       let (state', position) = stepClock (raw now) now state
        in (position, now - 100) : go state' rest
+
+-- | A little-endian 32-bit number at a byte offset.
+le32 :: B.ByteString -> Int -> Int
+le32 bytes at = sum [fromIntegral (B.index bytes (at + k)) * 256 ^ k | k <- [0 .. 3]]
+
+-- | The sample at an index of the canonical 16-bit PCM data (header: 44 bytes).
+sample :: B.ByteString -> Int -> Int
+sample bytes i =
+  let lo = fromIntegral (B.index bytes (44 + 2 * i)) :: Word16
+      hi = fromIntegral (B.index bytes (45 + 2 * i)) :: Word16
+   in fromIntegral (fromIntegral (lo + 256 * hi) :: Int16)
