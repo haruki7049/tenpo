@@ -40,9 +40,9 @@ import Sound.ALUT
   )
 
 bgmBytes, metronomeBytes, hitBytes :: ByteString
-bgmBytes = $(embedFile "assets/bgm.wav")
-metronomeBytes = $(embedFile "assets/metronome.wav")
-hitBytes = $(embedFile "assets/hit.wav")
+bgmBytes = $(embedFile "assets/audio/bgm.wav")
+metronomeBytes = $(embedFile "assets/audio/metronome.wav")
+hitBytes = $(embedFile "assets/audio/hit.wav")
 
 data Audio = Audio
   { audioSong :: !Source,

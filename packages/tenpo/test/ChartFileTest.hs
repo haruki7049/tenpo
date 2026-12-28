@@ -122,7 +122,7 @@ test_chartFileErrors =
 test_chartFileDefault :: TestTree
 test_chartFileDefault =
   testGroup
-    "the default chart (assets/chart.json)"
+    "the default chart (assets/charts/chart.json)"
     [ testCase "has the header that the file gives" $
         (chartTitle defaultChart, chartBpm defaultChart, chartOffset defaultChart, chartLanes defaultChart)
           @?= ("Prototype", 120, 1.5, 2),

@@ -7,10 +7,10 @@ maintainer:         haruki7049@mail.haruki7049.dev
 category:           Game
 build-type:         Simple
 extra-source-files:
-  assets/*.json
-  assets/*.ttf
-  assets/*.wav
-  assets/OFL.txt
+  assets/**/*.json
+  assets/**/*.ttf
+  assets/**/*.txt
+  assets/**/*.wav
 
 common warnings
   ghc-options: -Wall -Wmissing-import-lists

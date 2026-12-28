@@ -17,7 +17,7 @@ test_calibrateClickTimes =
         clickTimes @?= [1.0 + 0.5 * fromIntegral k | k <- [0 .. 15 :: Int]],
       testCase "keeps the match windows of neighbouring clicks apart" $
         all (\(a, b) -> b - a >= 2 * matchWindow) (zip clickTimes (drop 1 clickTimes)) @?= True,
-      testCase "matches the clicks in assets/metronome.wav" $ do
+      testCase "matches the clicks in assets/audio/metronome.wav" $ do
         let rate = fromIntegral (le32 metronomeBytes 24) :: Double
             peak from to = maximum [abs (sample metronomeBytes i) | i <- [floor (from * rate) .. floor (to * rate) - 1]]
             loud = [peak t (t + 0.05) | t <- clickTimes]
