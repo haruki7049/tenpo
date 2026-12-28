@@ -46,6 +46,7 @@ test-suite tenpo-ecs-test
   build-depends:
     , base
     , containers
-    , hspec
+    , tasty
+    , tasty-hunit
     , tenpo-ecs
     , vector
