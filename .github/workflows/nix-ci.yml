@@ -1,4 +1,4 @@
-name: CI
+name: Nix CI
 
 on:
   pull_request:
@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  nix:
+  run-nix-flake-check:
     name: Nix (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
 
@@ -30,3 +30,23 @@ jobs:
       - uses: cachix/install-nix-action@v31.6.1
       - name: Check flake
         run: nix flake check --print-build-logs
+
+  run-nix-build:
+    name: Nix (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+
+    permissions:
+      contents: read
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - macos-latest
+
+    steps:
+      - uses: actions/checkout@v7.0.0
+      - uses: cachix/install-nix-action@v31.6.1
+      - name: Check flake
+        run: nix build .#default --print-build-logs
