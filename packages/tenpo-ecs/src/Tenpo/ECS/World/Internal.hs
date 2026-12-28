@@ -17,13 +17,13 @@ where
 import Control.Monad.IO.Class (MonadIO)
 import Control.Monad.Trans.Class (MonadTrans (lift))
 import Control.Monad.Trans.State.Strict (StateT, evalStateT, get, modify', put, runStateT)
-import Data.Dynamic (Dynamic)
-import Data.IntMap.Strict (IntMap)
+import Data.IntMap.Lazy (IntMap)
 import Data.IntSet (IntSet)
 import Data.IntSet qualified as IntSet
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Typeable (TypeRep)
+import GHC.Exts (Any)
 import Tenpo.ECS.Entity (EntityID)
 
 -- | World of entities and their components.
@@ -32,8 +32,10 @@ data World m = World
     worldNextId :: !Int,
     -- | All live entities.
     worldEntities :: !IntSet,
-    -- | One store per component type, keyed by entity id.
-    worldStores :: !(Map TypeRep (IntMap Dynamic)),
+    -- | One store per component type, keyed by entity id. The store of a type
+    -- only holds values of that type, whatever the type of the elements says:
+    -- 'insertComponent' is the only writer, and it keys the store by the type.
+    worldStores :: !(Map TypeRep (IntMap Any)),
     -- | Per component type: remove it from an entity, running its hook.
     worldRemovers :: !(Map TypeRep (EntityID -> Access m ()))
   }
