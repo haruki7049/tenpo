@@ -1,8 +1,19 @@
 -- | A GLFW window, keyboard and cursor for tenpo-ecs.
 --
+-- GLFW wants the window, the events and the cursor on the main thread, and
+-- a swap that waits for the vertical blank would keep that thread from polling
+-- events. So the work is split in two:
+--
+-- * The main thread, inside 'withGLFW', creates and destroys windows and
+--   polls events at least every millisecond. The key callback stamps each
+--   press there.
+-- * Everything else, the ECS world and the drawing included, runs on a second
+--   (bound) thread. The OpenGL context is current there, and the swap waits
+--   for the vertical blank there.
+--
 -- Spawning an entity with a 'Window' creates the window. The same entity then
 -- gets a 'RawWindow', 'Keys' and 'Cursor', which 'runAccessGLFW' keeps up to
--- date. Only one window is supported: its OpenGL context stays current.
+-- date. Only one window is supported.
 module Tenpo.ECS.GLFW
   ( GLFW.Key (..),
     GLFW.KeyState (..),
@@ -16,21 +27,24 @@ module Tenpo.ECS.GLFW
     Window (..),
     RawWindow (..),
     injectKey,
+    withGLFW,
     runAccessGLFW,
   )
 where
 
-import Control.Concurrent (threadDelay)
+import Control.Concurrent (forkOS)
+import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar, tryTakeMVar)
+import Control.Exception (SomeException, throwIO, try)
 import Control.Monad (forM_, unless)
 import Control.Monad.IO.Class (MonadIO, liftIO)
-import Data.IORef (IORef, atomicModifyIORef', newIORef)
+import Data.IORef (IORef, atomicModifyIORef', atomicWriteIORef, newIORef, readIORef)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Vector qualified as V
-import GHC.Clock (getMonotonicTimeNSec)
 import Graphics.UI.GLFW qualified as GLFW
+import System.IO.Unsafe (unsafePerformIO)
 import Tenpo.ECS.Access (system)
 import Tenpo.ECS.Component (Component (componentOnInsert, componentOnRemove), insertComponent, lookupComponent)
 import Tenpo.ECS.Entity (EntityID)
@@ -103,20 +117,28 @@ data Window = Window
     windowWidth :: Int,
     windowHeight :: Int,
     -- | The clock that stamps key presses, in seconds. It runs inside the key
-    -- callback, so it must be cheap. It also runs on the thread that calls
-    -- 'injectKey'.
+    -- callback on the main thread, so it must be cheap and safe to call from
+    -- any thread. It also runs on the thread that calls 'injectKey'.
     windowClock :: IO Double
   }
 
--- | The created window.
+-- | The created window. Only the handle is for the thread that draws (to swap
+-- its buffers); do not call GLFW functions that need the main thread on it.
 data RawWindow = RawWindow
   { rawWindowHandle :: GLFW.Window,
     rawWindowKeyStates :: IORef KeyStates,
-    rawWindowClock :: IO Double
+    rawWindowClock :: IO Double,
+    -- | The cursor position, kept up to date by a callback on the main thread.
+    rawWindowCursor :: IORef (Double, Double),
+    -- | The framebuffer size, kept up to date by a callback on the main thread.
+    rawWindowFramebufferSize :: IORef (Int, Int)
   }
 
 instance (MonadIO m) => Component m RawWindow where
-  componentOnRemove _ raw = liftIO (GLFW.destroyWindow (rawWindowHandle raw))
+  componentOnRemove _ raw = liftIO $ do
+    -- The context must not be current on this thread when the window goes.
+    GLFW.makeContextCurrent Nothing
+    onMainThread (GLFW.destroyWindow (rawWindowHandle raw))
 
 instance (MonadIO m) => Component m Window where
   componentOnInsert e (Window title width height clock) = do
@@ -125,19 +147,76 @@ instance (MonadIO m) => Component m Window where
     insertComponent e (mempty :: Keys)
     insertComponent e (Cursor 0 0)
 
-createRawWindow :: String -> Int -> Int -> IO Double -> IO RawWindow
-createRawWindow title width height clock = do
+-- | Jobs for the main thread, newest first.
+{-# NOINLINE mainJobs #-}
+mainJobs :: IORef [IO ()]
+mainJobs = unsafePerformIO (newIORef [])
+
+-- | Is 'withGLFW' running its main loop?
+{-# NOINLINE mainLoopRunning #-}
+mainLoopRunning :: IORef Bool
+mainLoopRunning = unsafePerformIO (newIORef False)
+
+-- | Run an action on the main thread and wait for its result. Needs the loop
+-- of 'withGLFW'; without it nothing would ever run the job.
+onMainThread :: IO a -> IO a
+onMainThread act = do
+  running <- readIORef mainLoopRunning
+  unless running (ioError (userError "Tenpo.ECS.GLFW: run the program inside withGLFW"))
+  result <- newEmptyMVar
+  atomicModifyIORef' mainJobs (\jobs -> ((try act >>= putMVar result) : jobs, ()))
+  GLFW.postEmptyEvent
+  takeMVar result >>= either (\e -> throwIO (e :: SomeException)) pure
+
+-- | Run the jobs that were handed to the main thread, oldest first.
+runMainJobs :: IO ()
+runMainJobs = do
+  jobs <- atomicModifyIORef' mainJobs (\js -> ([], reverse js))
+  sequence_ jobs
+
+-- | Run a program that uses this module. Call it from @main@: it takes the
+-- main thread, and runs the given action on a second, bound thread. Until the
+-- action ends, the main thread creates and destroys windows for it and polls
+-- events, waking at least every millisecond and at once when an event
+-- arrives. The result of the action, or the exception it threw, is returned.
+--
+-- The program has to be linked with @-threaded@.
+withGLFW :: IO a -> IO a
+withGLFW program = do
   initialised <- GLFW.init
   unless initialised (ioError (userError "GLFW.init failed"))
-  created <- GLFW.createWindow width height title Nothing Nothing
-  window <- maybe (ioError (userError "GLFW.createWindow failed")) pure created
-  GLFW.makeContextCurrent (Just window)
-  -- Vertical sync stays off: a swap that waits for the vertical blank would
-  -- keep runAccessGLFW from polling events. It paces the frames itself.
-  GLFW.swapInterval 0
-  states <- newIORef mempty
-  GLFW.setKeyCallback window (Just (\_ key _ keyState _ -> recordKey clock states key keyState))
-  pure (RawWindow window states clock)
+  atomicWriteIORef mainLoopRunning True
+  finished <- newEmptyMVar
+  _ <- forkOS (try program >>= putMVar finished)
+  result <- loop finished
+  atomicWriteIORef mainLoopRunning False
+  GLFW.terminate
+  either (\e -> throwIO (e :: SomeException)) pure result
+  where
+    loop finished = do
+      GLFW.waitEventsTimeout 0.001
+      runMainJobs
+      done <- tryTakeMVar finished
+      maybe (loop finished) pure done
+
+-- | Create the window on the main thread, and make its context current on the
+-- calling thread, with vertical sync on.
+createRawWindow :: String -> Int -> Int -> IO Double -> IO RawWindow
+createRawWindow title width height clock = do
+  raw <- onMainThread $ do
+    created <- GLFW.createWindow width height title Nothing Nothing
+    window <- maybe (ioError (userError "GLFW.createWindow failed")) pure created
+    states <- newIORef mempty
+    cursor <- GLFW.getCursorPos window >>= newIORef
+    framebuffer <- GLFW.getFramebufferSize window >>= newIORef
+    GLFW.setKeyCallback window (Just (\_ key _ keyState _ -> recordKey clock states key keyState))
+    GLFW.setCursorPosCallback window (Just (\_ x y -> atomicWriteIORef cursor (x, y)))
+    GLFW.setFramebufferSizeCallback window (Just (\_ w h -> atomicWriteIORef framebuffer (w, h)))
+    pure (RawWindow window states clock cursor framebuffer)
+  GLFW.makeContextCurrent (Just (rawWindowHandle raw))
+  -- The swap waits for the vertical blank, which paces the frames.
+  GLFW.swapInterval 1
+  pure raw
 
 -- | What the key callback does with an event. The clock is read first, so the
 -- stamp is as close to the event as the callback can get. Atomic, because
@@ -179,58 +258,22 @@ updateInput (e, raw) = do
             `Set.difference` keysJustUnpressed collected,
         keyStates = collected
       }
-  (x, y) <- liftIO (GLFW.getCursorPos (rawWindowHandle raw))
+  (x, y) <- liftIO (readIORef (rawWindowCursor raw))
   insertComponent e (Cursor x y)
 
--- | Run a frame loop. Events are polled about every millisecond, so the key
--- callback stamps a press soon after it happens. A frame runs once per refresh
--- period of the primary monitor (60 Hz if it cannot be read): it updates
--- 'Keys' and 'Cursor', runs the action, then swaps buffers. The loop ends when
--- the action returns 'True' or a window is asked to close.
+-- | Run a frame loop on the calling thread, which must be the one inside
+-- 'withGLFW'. Each frame updates 'Keys' and 'Cursor', runs the action, then
+-- swaps buffers; the swap waits for the vertical blank. The loop ends when the
+-- action returns 'True' or a window is asked to close.
 --
--- Vertical sync is off, because a swap that waits for the vertical blank would
--- keep the loop from polling. The frames follow the refresh rate but not the
--- phase of the display, so tearing is possible.
---
--- Because the input is updated before the action runs, the action sees the
--- presses of the same frame.
+-- The input is collected by the main thread meanwhile, and a press carries the
+-- time at which its key callback ran ('keyPressTime'), not the time of the
+-- frame. The action sees the presses collected up to the start of its frame.
 runAccessGLFW :: (MonadIO m) => Access m Bool -> Access m ()
 runAccessGLFW action = do
-  period <- liftIO framePeriod
-  first <- liftIO monotonicSeconds
-  loop period first
-  where
-    loop period deadline = do
-      liftIO GLFW.pollEvents
-      now <- liftIO monotonicSeconds
-      if now < deadline
-        then do
-          liftIO (threadDelay (pollMicroseconds (deadline - now)))
-          loop period deadline
-        else do
-          windows <- V.toList <$> system (runQuery ((,) <$> entity <*> query))
-          forM_ windows updateInput
-          done <- action
-          closing <- liftIO (or <$> mapM (GLFW.windowShouldClose . rawWindowHandle . snd) windows)
-          liftIO (forM_ windows (GLFW.swapBuffers . rawWindowHandle . snd))
-          after <- liftIO monotonicSeconds
-          -- After an overrun, start again from now instead of catching up.
-          unless (done || closing) (loop period (max (deadline + period) after))
-
--- | How long to sleep before polling again: at most 1 ms, and not past the
--- deadline.
-pollMicroseconds :: Double -> Int
-pollMicroseconds remaining = max 0 (min 1000 (floor (remaining * 1e6)))
-
--- | The time of one frame, from the refresh rate of the primary monitor.
-framePeriod :: IO Double
-framePeriod = do
-  monitor <- GLFW.getPrimaryMonitor
-  mode <- maybe (pure Nothing) GLFW.getVideoMode monitor
-  pure (1 / fromIntegral (maybe fallbackRate rateOf mode))
-  where
-    rateOf m = if GLFW.videoModeRefreshRate m > 0 then GLFW.videoModeRefreshRate m else fallbackRate
-    fallbackRate = 60 :: Int
-
-monotonicSeconds :: IO Double
-monotonicSeconds = (/ 1e9) . fromIntegral <$> getMonotonicTimeNSec
+  windows <- V.toList <$> system (runQuery ((,) <$> entity <*> query))
+  forM_ windows updateInput
+  done <- action
+  closing <- liftIO (or <$> mapM (GLFW.windowShouldClose . rawWindowHandle . snd) windows)
+  liftIO (forM_ windows (GLFW.swapBuffers . rawWindowHandle . snd))
+  unless (done || closing) (runAccessGLFW action)

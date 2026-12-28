@@ -18,9 +18,9 @@ where
 
 import Control.Monad (forM_)
 import Control.Monad.IO.Class (MonadIO, liftIO)
+import Data.IORef (readIORef)
 import Data.Vector qualified as V
 import Graphics.Rendering.OpenGL qualified as GL
-import Graphics.UI.GLFW qualified as GLFW
 import Tenpo.ECS.Access (system)
 import Tenpo.ECS.Entity (EntityID)
 import Tenpo.ECS.GL.D2.Shape
@@ -32,7 +32,7 @@ import Tenpo.ECS.GL.D2.Shape
     triangleVertices,
   )
 import Tenpo.ECS.GL.Material (Material (SolidColor), color)
-import Tenpo.ECS.GLFW (RawWindow (rawWindowHandle), Window (windowHeight, windowWidth))
+import Tenpo.ECS.GLFW (RawWindow (rawWindowFramebufferSize), Window (windowHeight, windowWidth))
 import Tenpo.ECS.Query (entity, query)
 import Tenpo.ECS.System (runQuery)
 import Tenpo.ECS.Transform
@@ -66,7 +66,7 @@ render = do
 
 beginFrame :: Window -> RawWindow -> IO ()
 beginFrame window raw = do
-  (framebufferWidth, framebufferHeight) <- GLFW.getFramebufferSize (rawWindowHandle raw)
+  (framebufferWidth, framebufferHeight) <- readIORef (rawWindowFramebufferSize raw)
   GL.viewport
     GL.$= (GL.Position 0 0, GL.Size (fromIntegral framebufferWidth) (fromIntegral framebufferHeight))
   GL.clearColor GL.$= GL.Color4 0 0 0 1

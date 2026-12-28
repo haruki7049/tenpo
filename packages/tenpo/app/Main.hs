@@ -31,6 +31,7 @@ import Tenpo.ECS.GLFW
     keyJustPressed,
     keyPressTime,
     runAccessGLFW,
+    withGLFW,
   )
 
 -- | Links an entity to its index in the chart.
@@ -60,9 +61,9 @@ main = do
   hSetBuffering stdout LineBuffering
   args <- getArgs
   case args of
-    [] -> game
-    ["calibrate"] -> calibrate Manual
-    ["calibrate", "--auto"] -> calibrate Auto
+    [] -> withGLFW game
+    ["calibrate"] -> withGLFW (calibrate Manual)
+    ["calibrate", "--auto"] -> withGLFW (calibrate Auto)
     _ -> hPutStrLn stderr "usage: tenpo [calibrate [--auto]]" >> exitFailure
 
 game :: IO ()

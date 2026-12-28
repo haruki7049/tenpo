@@ -10,11 +10,11 @@ Spawn an entity with a shape, a `Material` and, optionally, a `Transform2D`. The
 ```haskell
 import Tenpo.ECS (bundle, runAccess_, spawn)
 import Tenpo.ECS.GL.D2 (Rectangle (Rectangle), Transform2D, V2 (V2), color, render, transform2d, transformTranslation)
-import Tenpo.ECS.GLFW (Window (Window), runAccessGLFW)
+import Tenpo.ECS.GLFW (Window (Window), runAccessGLFW, withGLFW)
 
 main :: IO ()
-main = runAccess_ $ do
-  _ <- spawn (bundle (Window "tenpo" 800 600))
+main = withGLFW . runAccess_ $ do
+  _ <- spawn (bundle (Window "tenpo" 800 600 (pure 0)))
   _ <-
     spawn $
       bundle (Rectangle 80 16)
