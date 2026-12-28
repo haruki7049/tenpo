@@ -37,5 +37,6 @@ test-suite tenpo-ecs-glfw-test
     , base
     , containers
     , hspec
+    , QuickCheck
     , tenpo-ecs
     , tenpo-ecs-glfw

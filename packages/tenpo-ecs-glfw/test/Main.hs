@@ -1,12 +1,19 @@
+-- The monoid laws are what these tests check, so hlint must not simplify them.
+{- HLINT ignore "Monoid law, left identity" -}
+{- HLINT ignore "Monoid law, right identity" -}
+
 module Main (main) where
 
 import Control.Monad.IO.Class (liftIO)
-import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
+import Data.IORef (IORef, atomicModifyIORef', atomicWriteIORef, newIORef, readIORef)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (catMaybes)
 import Data.Set qualified as Set
-import Tenpo.ECS (runAccess_)
+import Tenpo.ECS (Access, runAccess_, spawn)
+import Tenpo.ECS qualified as ECS
 import Tenpo.ECS.GLFW
-  ( Key (Key'A, Key'D),
+  ( Cursor (Cursor),
+    Key (Key'A, Key'D),
     KeyState (KeyState'Pressed, KeyState'Released, KeyState'Repeating),
     KeyStates (KeyStates, keysJustPressed, keysJustUnpressed, keysPressTimes),
     Keys (Keys, keyStates, keysPressed),
@@ -24,8 +31,11 @@ import Tenpo.ECS.GLFW
     keyPressTime,
     keyPressed,
     runAccessGLFW,
+    updateInput,
   )
 import Test.Hspec (describe, hspec, it, shouldBe)
+import Test.Hspec.QuickCheck (prop)
+import Test.QuickCheck (Gen, choose, elements, forAll, listOf)
 
 -- | A window without a GLFW window behind it. 'injectKey' only touches the key
 -- states and the clock, so the handle is never forced. The clock gives 1, 2,
@@ -86,6 +96,20 @@ main = hspec $ do
           (Set.fromList [Key'D])
           (Map.fromList [(Key'A, 2), (Key'D, 9)])
 
+  describe "properties" $ do
+    prop "KeyStates is a monoid" $
+      forAll ((,,) <$> genStates <*> genStates <*> genStates) $ \(a, b, c) ->
+        (a <> b) <> c == a <> (b <> c) && mempty <> a == a && a <> mempty == a
+    prop "Keys is a monoid" $
+      forAll ((,,) <$> genKeys <*> genKeys <*> genKeys) $ \(a, b, c) ->
+        (a <> b) <> c == a <> (b <> c) && mempty <> a == a && a <> mempty == a
+    prop "the press time of a combined KeyStates is the earlier one" $
+      forAll ((,) <$> genStates <*> genStates) $ \(a, b) ->
+        and
+          [ Map.lookup k (keysPressTimes (a <> b)) == Just (minimum (catMaybes [Map.lookup k (keysPressTimes a), Map.lookup k (keysPressTimes b)]))
+          | k <- Map.keys (keysPressTimes a <> keysPressTimes b)
+          ]
+
   describe "injectKey" $ do
     it "records a press with the time of the clock" $ do
       (raw, states) <- fakeWindow
@@ -128,5 +152,100 @@ main = hspec $ do
         n <- liftIO (atomicModifyIORef' frames (\k -> (k + 1, k + 1)))
         pure (n >= 3)
       readIORef frames `shouldBe'` 3
+  describe "updateInput" $ do
+    it "makes a pressed key held and just pressed, with its press time" $ do
+      (raw, _) <- fakeWindow
+      keys <- runAccess_ $ do
+        e <- spawn mempty
+        liftIO (injectKey raw Key'D KeyState'Pressed)
+        updateInput (e, raw)
+        ECS.lookup e :: Access IO (Maybe Keys)
+      fmap (keyPressed Key'D) keys `shouldBe` Just True
+      fmap (keyJustPressed Key'D) keys `shouldBe` Just True
+      (keys >>= keyPressTime Key'D) `shouldBe` Just 1
+
+    it "keeps a key held in the next frame, but no longer just pressed" $ do
+      (raw, _) <- fakeWindow
+      keys <- runAccess_ $ do
+        e <- spawn mempty
+        liftIO (injectKey raw Key'D KeyState'Pressed)
+        updateInput (e, raw)
+        updateInput (e, raw)
+        ECS.lookup e :: Access IO (Maybe Keys)
+      fmap (keyPressed Key'D) keys `shouldBe` Just True
+      fmap (keyJustPressed Key'D) keys `shouldBe` Just False
+      (keys >>= keyPressTime Key'D) `shouldBe` Nothing
+
+    it "releases a held key, and reports the release for one frame" $ do
+      (raw, _) <- fakeWindow
+      (released, later) <- runAccess_ $ do
+        e <- spawn mempty
+        liftIO (injectKey raw Key'D KeyState'Pressed)
+        updateInput (e, raw)
+        liftIO (injectKey raw Key'D KeyState'Released)
+        updateInput (e, raw)
+        released <- ECS.lookup e :: Access IO (Maybe Keys)
+        updateInput (e, raw)
+        later <- ECS.lookup e :: Access IO (Maybe Keys)
+        pure (released, later)
+      fmap (keyPressed Key'D) released `shouldBe` Just False
+      fmap (keyJustUnpressed Key'D) released `shouldBe` Just True
+      fmap (keyJustUnpressed Key'D) later `shouldBe` Just False
+
+    it "reports a key that is pressed and released within one frame, but does not hold it" $ do
+      (raw, _) <- fakeWindow
+      keys <- runAccess_ $ do
+        e <- spawn mempty
+        liftIO (injectKey raw Key'D KeyState'Pressed)
+        liftIO (injectKey raw Key'D KeyState'Released)
+        updateInput (e, raw)
+        ECS.lookup e :: Access IO (Maybe Keys)
+      fmap (keyJustPressed Key'D) keys `shouldBe` Just True
+      fmap (keyJustUnpressed Key'D) keys `shouldBe` Just True
+      fmap (keyPressed Key'D) keys `shouldBe` Just False
+
+    it "keeps other keys held when one is released" $ do
+      (raw, _) <- fakeWindow
+      keys <- runAccess_ $ do
+        e <- spawn mempty
+        liftIO (injectKey raw Key'A KeyState'Pressed)
+        liftIO (injectKey raw Key'D KeyState'Pressed)
+        updateInput (e, raw)
+        liftIO (injectKey raw Key'D KeyState'Released)
+        updateInput (e, raw)
+        ECS.lookup e :: Access IO (Maybe Keys)
+      fmap (keyPressed Key'A) keys `shouldBe` Just True
+      fmap (keyPressed Key'D) keys `shouldBe` Just False
+
+    it "empties what the callbacks collected" $ do
+      (raw, states) <- fakeWindow
+      runAccess_ $ do
+        e <- spawn mempty
+        liftIO (injectKey raw Key'D KeyState'Pressed)
+        updateInput (e, raw)
+      readIORef states `shouldBe'` mempty
+
+    it "copies the cursor position the callback kept" $ do
+      (raw, _) <- fakeWindow
+      cursor <- runAccess_ $ do
+        e <- spawn mempty
+        liftIO (atomicWriteIORef (rawWindowCursor raw) (12.5, 7))
+        updateInput (e, raw)
+        ECS.lookup e :: Access IO (Maybe Cursor)
+      cursor `shouldBe` Just (Cursor 12.5 7)
   where
     shouldBe' action expected = action >>= (`shouldBe` expected)
+
+genKey :: Gen Key
+genKey = elements [minBound .. maxBound]
+
+genStates :: Gen KeyStates
+genStates =
+  KeyStates
+    . Set.fromList
+    <$> listOf genKey
+    <*> (Set.fromList <$> listOf genKey)
+    <*> (Map.fromList <$> listOf ((,) <$> genKey <*> (fromIntegral <$> choose (0, 100 :: Int))))
+
+genKeys :: Gen Keys
+genKeys = Keys . Set.fromList <$> listOf genKey <*> genStates

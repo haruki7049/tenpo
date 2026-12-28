@@ -48,6 +48,8 @@ test-suite tenpo-ecs-gl-test
   default-language: GHC2024
   build-depends:
     , base
+    , bytestring
     , containers
     , hspec
+    , QuickCheck
     , tenpo-ecs-gl

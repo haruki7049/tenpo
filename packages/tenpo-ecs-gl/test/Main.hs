@@ -1,12 +1,16 @@
 module Main (main) where
 
+import Data.Bits ((.&.))
+import Data.ByteString qualified as B
 import Data.Map.Strict qualified as Map
 import Tenpo.ECS.GL.D2.Shape (Circle (Circle), Rectangle (Rectangle), Triangle (Triangle), circleVertices, rectangleVertices, triangleVertices)
-import Tenpo.ECS.GL.Font (GlyphInfo (GlyphInfo))
+import Tenpo.ECS.GL.Font (GlyphInfo (GlyphInfo), composeAtlas)
 import Tenpo.ECS.GL.Font.Atlas (nextPowerOfTwo, packShelves)
 import Tenpo.ECS.GL.Material (Material (SolidColor), color)
 import Tenpo.ECS.GL.Text (PlacedGlyph (PlacedGlyph), layoutText, textAdvance)
 import Test.Hspec (describe, hspec, it, shouldBe, shouldSatisfy)
+import Test.Hspec.QuickCheck (prop)
+import Test.QuickCheck (choose, forAll, listOf)
 
 main :: IO ()
 main = hspec $ do
@@ -35,6 +39,39 @@ main = hspec $ do
       Map.lookup ' ' positions `shouldBe` Just (0, 0)
     it "fails when a bitmap is wider than the atlas" $
       packShelves 4 [('a', (4, 4))] `shouldBe` Nothing
+
+  describe "properties" $ do
+    prop "nextPowerOfTwo gives the smallest power of two that is large enough" $
+      forAll (choose (1, 100000)) $ \n ->
+        let p = nextPowerOfTwo n in p >= n && p < 2 * n && p .&. (p - 1) == 0
+    prop "packShelves places every bitmap inside the atlas without overlap" $
+      forAll (choose (8, 64)) $ \width ->
+        forAll (listOf ((,) <$> choose (0, width - 2) <*> choose (0, 30))) $ \sizes ->
+          let items = zip ['a' ..] sizes
+           in case packShelves width items of
+                Nothing -> False
+                Just (height, positions) ->
+                  let placed = [(x, y, w, h) | (c, (w, h)) <- items, w > 0, h > 0, Just (x, y) <- [Map.lookup c positions]]
+                      overlap (x1, y1, w1, h1) (x2, y2, w2, h2) = x1 < x2 + w2 && x2 < x1 + w1 && y1 < y2 + h2 && y2 < y1 + h1
+                   in length placed == length [() | (_, (w, h)) <- items, w > 0, h > 0]
+                        && all (\(x, y, w, h) -> x + w <= width && y + h <= height) placed
+                        && and [not (overlap a b) | (i, a) <- zip [0 :: Int ..] placed, (j, b) <- zip [0 ..] placed, i < j]
+                        && and [Map.lookup c positions == Just (0, 0) | (c, (w, h)) <- items, w <= 0 || h <= 0]
+
+  describe "Font.composeAtlas" $ do
+    it "has one byte per pixel and starts empty" $ do
+      B.length (composeAtlas 4 3 []) `shouldBe` 12
+      B.unpack (composeAtlas 4 3 []) `shouldBe` replicate 12 0
+    it "copies a bitmap row by row to its place" $
+      B.unpack (composeAtlas 4 3 [(GlyphInfo 0 0 0 2 2 1 1, B.pack [1, 2, 3, 4])])
+        `shouldBe` [0, 0, 0, 0, 0, 1, 2, 0, 0, 3, 4, 0]
+    it "places two bitmaps side by side without mixing them" $
+      B.unpack (composeAtlas 4 2 [(GlyphInfo 0 0 0 2 2 0 0, B.pack [1, 2, 3, 4]), (GlyphInfo 0 0 0 2 2 2 0, B.pack [5, 6, 7, 8])])
+        `shouldBe` [1, 2, 5, 6, 3, 4, 7, 8]
+    it "fills the first and the last pixel of the atlas" $
+      B.unpack (composeAtlas 3 2 [(GlyphInfo 0 0 0 3 2 0 0, B.pack [1 .. 6])]) `shouldBe` [1 .. 6]
+    it "ignores a glyph without pixels" $
+      B.unpack (composeAtlas 2 2 [(GlyphInfo 8 0 0 0 0 0 0, B.empty)]) `shouldBe` [0, 0, 0, 0]
 
   describe "Text.layoutText" $ do
     it "moves the pen by the advance and applies the bearings" $

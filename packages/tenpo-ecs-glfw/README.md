@@ -35,6 +35,7 @@ Then:
 - The action sees the key presses collected up to the start of its frame. `keyPressTime` gives the time at which the key callback ran.
 - `Keys` has `keyPressed`, `keyJustPressed`, `keyJustUnpressed` and `keyPressTime`. `Key` is re-exported from GLFW-b.
 - `injectKey` hands a key event to the window as if GLFW had reported it (from the key callback onwards), for tests and measurements. It is safe to call from any thread.
+- `updateInput` is what `runAccessGLFW` runs for each window at the start of a frame: it folds the events the callbacks collected into `Keys` and `Cursor`. It is exported so that tests can drive it with `injectKey` and no window.
 - The cursor position and the framebuffer size are kept up to date by callbacks on the main thread, and read from `RawWindow` (`rawWindowCursor`, `rawWindowFramebufferSize`). Do not call GLFW functions that need the main thread on `rawWindowHandle` from the second thread.
 
 ## Limits

@@ -10,6 +10,9 @@ module Tenpo.ECS.GL.Font
     fontGlyph,
     fontTexture,
     fontAtlasSize,
+    Raster (..),
+    rasterizeFont,
+    composeAtlas,
   )
 where
 
@@ -79,19 +82,18 @@ printableAscii = [' ' .. '~']
 atlasWidth :: Int
 atlasWidth = 2048
 
--- | A glyph as FreeType drew it.
+-- | A glyph as FreeType drew it: its metrics (with the atlas position still at
+-- (0, 0)) and its pixels, one byte per pixel, row by row from the top.
 data Raster = Raster GlyphInfo B.ByteString
+  deriving (Eq, Show)
 
--- | Load a font from the bytes of a TrueType or OpenType file, at the given
--- pixel height, with the glyphs of the given characters. A character the font
--- has no glyph for is drawn as the font's "missing glyph".
---
--- This creates a texture, so it must run on the thread whose OpenGL context is
--- current: after the 'Tenpo.ECS.GLFW.Window' has been spawned. Fails with an
--- 'IOError' if FreeType cannot read the font or the glyphs do not fit.
-loadFont :: ByteString -> Int -> [Char] -> IO Font
-loadFont bytes pixelHeight chars = do
-  (fallback, rasters) <- BU.unsafeUseAsCStringLen bytes $ \(ptr, len) ->
+-- | Draw the glyphs of the given characters, and the font's "missing glyph",
+-- with FreeType at the given pixel height. A character the font has no glyph for
+-- is left out, and so is a repeated one. This needs no OpenGL context. Fails with
+-- an exception if FreeType cannot read the font.
+rasterizeFont :: ByteString -> Int -> [Char] -> IO (Raster, [(Char, Raster)])
+rasterizeFont bytes pixelHeight chars =
+  BU.unsafeUseAsCStringLen bytes $ \(ptr, len) ->
     ft_With_FreeType $ \lib ->
       ft_With_Memory_Face lib (castPtr ptr) (fromIntegral len) 0 $ \face -> do
         ft_Set_Pixel_Sizes face 0 (fromIntegral pixelHeight)
@@ -104,6 +106,17 @@ loadFont bytes pixelHeight chars = do
           index <- ft_Get_Char_Index face (fromIntegral (ord c))
           if index == 0 then pure [] else (\r -> [(c, r)]) <$> raster index
         pure (missing, drawn)
+
+-- | Load a font from the bytes of a TrueType or OpenType file, at the given
+-- pixel height, with the glyphs of the given characters. A character the font
+-- has no glyph for is drawn as the font's "missing glyph".
+--
+-- This creates a texture, so it must run on the thread whose OpenGL context is
+-- current: after the 'Tenpo.ECS.GLFW.Window' has been spawned. Fails with an
+-- 'IOError' if FreeType cannot read the font or the glyphs do not fit.
+loadFont :: ByteString -> Int -> [Char] -> IO Font
+loadFont bytes pixelHeight chars = do
+  (fallback, rasters) <- rasterizeFont bytes pixelHeight chars
   let sizeOf (Raster g _) = (glyphWidth g, glyphHeight g)
       items = ('\0', sizeOf fallback) : [(c, sizeOf r) | (c, r) <- rasters]
   (height, positions) <-

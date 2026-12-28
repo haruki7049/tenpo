@@ -46,12 +46,22 @@ test-suite tenpo-test
   main-is:          Main.hs
   hs-source-dirs:   test src
   other-modules:
+    Assets
+    Audio
+    Calibrate
     Chart
     Clock
     Stats
 
   default-language: GHC2024
   build-depends:
+    , ALUT
     , base
+    , bytestring
     , containers
+    , file-embed
     , hspec
+    , QuickCheck
+    , tenpo-ecs
+    , tenpo-ecs-gl
+    , tenpo-ecs-glfw

@@ -10,7 +10,7 @@
 -- 'injectKey' at known times, so the report shows the latency and the jitter
 -- of the code from the key callback on. The operating system and the
 -- compositor are not part of the path: their delay is not measured.
-module Calibrate (Mode (..), calibrate, clickTimes) where
+module Calibrate (Mode (..), calibrate, clickTimes, autoTimes, matchWindow) where
 
 import Audio (metronomeBytes, songFinished, songPosition, songPositionRaw, startSong, withAudio)
 import Control.Concurrent (forkIO, threadDelay, yield)

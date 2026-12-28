@@ -34,5 +34,6 @@ test-suite tenpo-ecs-transform-test
   build-depends:
     , base
     , hspec
+    , QuickCheck
     , tenpo-ecs
     , tenpo-ecs-transform
