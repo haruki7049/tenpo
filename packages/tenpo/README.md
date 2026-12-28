@@ -10,11 +10,38 @@ nix develop
 cabal run tenpo
 ```
 
+- `cabal run tenpo` and `cabal run tenpo -- play` play the chart that is embedded in the executable. `cabal run tenpo -- play CHART.json` plays a chart file (see below).
 - Keys: `F` and `J`, one per lane. `Escape` quits.
 - The notes fall onto the white judgement line. Each key press plays a hit sound and is judged against the closest note of its lane.
 - Judgements are printed to the console: Perfect within 40 ms, Great within 80 ms, Good within 120 ms. A note that passes the window is a Miss.
 - The score, the combo and the last judgement are drawn on the screen. A Perfect is worth 300 points, a Great 200, a Good 100 and a Miss nothing. A Perfect or a Great continues the combo; a Good or a Miss ends it. The last judgement fades out in half a second.
 - The game ends when the song ends.
+
+## Chart files
+
+A chart is a JSON file. Notes are placed on beats; the game turns them into seconds of song time when it reads the file.
+
+```json
+{
+  "title": "Prototype",
+  "bpm": 120,
+  "offset": 1.5,
+  "lanes": 2,
+  "notes": [
+    { "beat": 0, "lane": 0 },
+    { "beat": 1, "lane": 1 }
+  ]
+}
+```
+
+- `title`, `bpm`, `offset`, `lanes` and `notes` are all required.
+- `offset` is the song time of beat 0, in seconds (it may be negative). A note is at `offset + beat * 60 / bpm` seconds.
+- `bpm` is above 0. `lanes` is at least 1, and `lane` is in `0` to `lanes - 1`. `beat` is 0 or more and may have a fraction. The notes need not be in order: they are sorted by time.
+- A note gives its position as `beat`. A `time` field is not read; like any other field that is not listed, it is ignored.
+- JSON has no comments. Fields that are not listed above are ignored, so a `"comment"` field can carry a note.
+- A chart that is not valid is refused before the game starts, with a message that says what is wrong and, for a note, which one (`notes[1]: ...`).
+
+The embedded chart is `assets/chart.json`.
 
 ## Calibrate the input
 
@@ -52,7 +79,7 @@ The operating system and the compositor are not part of this path, so their dela
 - The game clock is the song clock of `src/Clock.hs`: a monotonic clock anchored to the audio start, with its offset to the OpenAL playback position (`secOffset`) averaged over many readings. The raw position moves in steps of about 5.33 ms; the song clock does not. Notes are placed from it, and judged against it.
 - The font (`assets/MPLUS2-Regular.ttf`, SIL OFL 1.1) and its license (`assets/OFL.txt`) are embedded too (`src/Assets.hs`); `tenpo license` prints the license. The game draws the fixed text `tenpo` with it at the top left.
 - The song and the hit sound are embedded in the executable with `file-embed` (`assets/bgm.wav`, `assets/hit.wav`) and decoded by ALUT. The executable does not read `assets/` at run time.
-- `src/Chart.hs` holds the chart and the judgement logic, and `src/Stats.hs` the statistics of the calibration. It is pure: it has no IO and no engine types.
+- `src/Chart.hs` holds the notes and the judgement logic, `src/ChartFile.hs` reads a chart file into notes, and `src/Stats.hs` holds the statistics of the calibration. They are pure: no IO and no engine types.
 - `src/Audio.hs` wraps OpenAL. `app/Main.hs` is the game loop.
 
 ## Requirements
@@ -62,7 +89,7 @@ An audio device and an OpenGL-capable display are needed to play.
 
 ## Limits
 
-- The chart is written in `Chart.hs`; there is no chart file format yet.
+- A chart file has no song: the song is always the embedded one. A chart with more than two lanes is refused, because the game has two lane keys.
 - The song is a generated test tone.
 - There is no score or combo, and the only on-screen text is a fixed `tenpo`.
 

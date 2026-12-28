@@ -7,6 +7,7 @@ maintainer:         haruki7049@mail.haruki7049.dev
 category:           Game
 build-type:         Simple
 extra-source-files:
+  assets/*.json
   assets/*.ttf
   assets/*.wav
   assets/OFL.txt
@@ -23,12 +24,14 @@ executable tenpo
     Audio
     Calibrate
     Chart
+    ChartFile
     Clock
     Stats
 
   default-language: GHC2024
   ghc-options:      -threaded -with-rtsopts=-N2
   build-depends:
+    , aeson
     , ALUT
     , base
     , bytestring
@@ -51,6 +54,8 @@ test-suite tenpo-test
     Calibrate
     CalibrateTest
     Chart
+    ChartFile
+    ChartFileTest
     ChartTest
     Clock
     ClockTest
@@ -64,6 +69,7 @@ test-suite tenpo-test
   -- The main that tasty-discover generates imports Prelude without a list.
   ghc-options:        -Wno-missing-import-lists
   build-depends:
+    , aeson
     , ALUT
     , base
     , bytestring

@@ -2,7 +2,7 @@
 
 module Main (main) where
 
-import Assets (fontBytes, fontLicense)
+import Assets (defaultChart, fontBytes, fontLicense)
 import Audio (bgmBytes, playHit, songFinished, songPosition, startSong, withAudio)
 import Calibrate (Mode (Auto, Manual), calibrate)
 import Chart
@@ -11,13 +11,13 @@ import Chart
     Resolution (Hit, Missed),
     Score (scoreCombo, scorePoints),
     applyResolution,
-    chart,
     expired,
     fadeAlpha,
     initialScore,
     pressLane,
     resolutionLabel,
   )
+import ChartFile (ChartFile (chartLanes, chartNotes), parseChart)
 import Control.Monad (forM_, when)
 import Control.Monad.IO.Class (MonadIO, liftIO)
 import Data.ByteString.Char8 qualified as BC
@@ -95,14 +95,32 @@ main = do
   hSetBuffering stdout LineBuffering
   args <- getArgs
   case args of
-    [] -> withGLFW game
+    [] -> playChart defaultChart
+    ["play"] -> playChart defaultChart
+    ["play", path] -> do
+      bytes <- BC.readFile path
+      case parseChart bytes of
+        Left err -> die' (path ++ ": " ++ err)
+        Right cf -> playChart cf
     ["calibrate"] -> withGLFW (calibrate Manual)
     ["calibrate", "--auto"] -> withGLFW (calibrate Auto)
     ["license"] -> BC.putStr fontLicense
-    _ -> hPutStrLn stderr "usage: tenpo [calibrate [--auto] | license]" >> exitFailure
+    _ -> die' "usage: tenpo [play [CHART.json] | calibrate [--auto] | license]"
 
-game :: IO ()
-game = withAudio bgmBytes $ \audio -> do
+-- | Print a message to stderr and exit with failure.
+die' :: String -> IO a
+die' message = hPutStrLn stderr message >> exitFailure
+
+-- | Check that the game has a key for every lane of the chart, then play it.
+playChart :: ChartFile -> IO ()
+playChart cf
+  | chartLanes cf > length laneKeys =
+      die' ("the chart has " ++ show (chartLanes cf) ++ " lanes, but the game has " ++ show (length laneKeys) ++ " lane keys")
+  | otherwise = withGLFW (game (chartNotes cf))
+
+-- | Play a chart.
+game :: [Note] -> IO ()
+game notes = withAudio bgmBytes $ \audio -> do
   resolvedRef <- newIORef IntMap.empty
   scoreRef <- newIORef initialScore
   -- The last resolution, and the song time it was given at.
@@ -127,7 +145,7 @@ game = withAudio bgmBytes $ \audio -> do
           <> bundle (Parent windowEntity)
 
     -- One entity per note; its position is derived from the song time.
-    forM_ (zip [0 ..] chart) $ \(i, Note _ lane) ->
+    forM_ (zip [0 ..] notes) $ \(i, Note _ lane) ->
       spawn $
         bundle (Rectangle 80 16)
           <> bundle (transform2d {transformTranslation = V2 (laneX lane) offscreen} :: Transform2D)
@@ -163,7 +181,7 @@ game = withAudio bgmBytes $ \audio -> do
           when (keyJustPressed key keys) . liftIO $ do
             playHit audio
             resolved <- readIORef resolvedRef
-            case pressLane (fromMaybe now (keyPressTime key keys)) lane chart resolved of
+            case pressLane (fromMaybe now (keyPressTime key keys)) lane notes resolved of
               Just (i, j, d) -> do
                 modifyIORef' resolvedRef (IntMap.insert i (Hit j d))
                 modifyIORef' scoreRef (applyResolution (Hit j d))
@@ -173,11 +191,11 @@ game = withAudio bgmBytes $ \audio -> do
 
       liftIO $ do
         resolved <- readIORef resolvedRef
-        forM_ (expired now chart resolved) $ \i -> do
+        forM_ (expired now notes resolved) $ \i -> do
           modifyIORef' resolvedRef (IntMap.insert i Missed)
           modifyIORef' scoreRef (applyResolution Missed)
           writeIORef lastRef (Just (Missed, now))
-          putStrLn $ "lane " ++ show (noteLane (chart !! i)) ++ ": Miss"
+          putStrLn $ "lane " ++ show (noteLane (notes !! i)) ++ ": Miss"
 
       score <- liftIO (readIORef scoreRef)
       lastResolution <- liftIO (readIORef lastRef)
@@ -193,7 +211,7 @@ game = withAudio bgmBytes $ \audio -> do
         system . runQuery $
           queryMapWith_
             ( \(NoteRef i) tr ->
-                let n = chart !! i
+                let n = notes !! i
                     y = case IntMap.lookup i resolved of
                       Just (Hit _ _) -> offscreen
                       _ -> round (judgeY + (noteTime n - now) * speed)
