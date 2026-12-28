@@ -9,6 +9,13 @@ module Chart
     judgeDelta,
     pressLane,
     expired,
+    Score (..),
+    initialScore,
+    resolutionPoints,
+    resolutionLabel,
+    applyResolution,
+    fadeAlpha,
+    fadeSeconds,
   )
 where
 
@@ -70,3 +77,46 @@ expired now notes resolved =
     not (IntMap.member i resolved),
     now - noteTime n > 0.12
   ]
+
+-- | The score and the combo of a play.
+data Score = Score
+  { scorePoints :: !Int,
+    -- | The notes in a row that were hit as Perfect or Great.
+    scoreCombo :: !Int
+  }
+  deriving (Eq, Show)
+
+initialScore :: Score
+initialScore = Score 0 0
+
+-- | The points of one resolved note: 300 for Perfect, 200 for Great, 100 for
+-- Good and nothing for a miss.
+resolutionPoints :: Resolution -> Int
+resolutionPoints (Hit Perfect _) = 300
+resolutionPoints (Hit Great _) = 200
+resolutionPoints (Hit Good _) = 100
+resolutionPoints Missed = 0
+
+-- | The name of a resolution, as it is shown.
+resolutionLabel :: Resolution -> String
+resolutionLabel (Hit j _) = show j
+resolutionLabel Missed = "Miss"
+
+-- | Add a resolved note to the score. A Perfect or a Great continues the
+-- combo; a Good or a miss ends it.
+applyResolution :: Resolution -> Score -> Score
+applyResolution r (Score points combo) =
+  Score (points + resolutionPoints r) $ case r of
+    Hit Perfect _ -> combo + 1
+    Hit Great _ -> combo + 1
+    Hit Good _ -> 0
+    Missed -> 0
+
+-- | How long the last judgement takes to fade out, in seconds.
+fadeSeconds :: Double
+fadeSeconds = 0.5
+
+-- | The opacity of the last judgement, from 1 at the time it was given down to
+-- 0 after 'fadeSeconds'.
+fadeAlpha :: Double -> Double -> Double
+fadeAlpha now since = max 0 (min 1 (1 - (now - since) / fadeSeconds))

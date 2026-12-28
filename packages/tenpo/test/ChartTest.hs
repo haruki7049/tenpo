@@ -6,10 +6,25 @@ module ChartTest
     test_chartChart,
     test_chartPressLaneMore,
     test_chartExpiredMore,
+    test_chartScore,
   )
 where
 
-import Chart (Judgement (Good, Great, Perfect), Note (Note, noteLane, noteTime), Resolution (Hit, Missed), chart, expired, judgeDelta, pressLane)
+import Chart
+  ( Judgement (Good, Great, Perfect),
+    Note (Note, noteLane, noteTime),
+    Resolution (Hit, Missed),
+    Score (Score),
+    applyResolution,
+    chart,
+    expired,
+    fadeAlpha,
+    initialScore,
+    judgeDelta,
+    pressLane,
+    resolutionLabel,
+    resolutionPoints,
+  )
 import Data.IntMap.Strict qualified as IntMap
 import Data.Maybe (isJust)
 import Test.Tasty (TestTree, testGroup)
@@ -112,3 +127,27 @@ test_chartExpiredMore =
 
 notes :: [Note]
 notes = [Note 1.0 0, Note 1.5 1, Note 2.0 0]
+
+test_chartScore :: TestTree
+test_chartScore =
+  testGroup
+    "Chart score and combo"
+    [ testCase "gives 300, 200, 100 and 0 points" $
+        map resolutionPoints [Hit Perfect 0, Hit Great 0, Hit Good 0, Missed] @?= [300, 200, 100, 0],
+      testCase "continues the combo with Perfect and Great" $
+        foldl (flip applyResolution) initialScore [Hit Great 0, Hit Perfect 0, Hit Perfect 0] @?= Score 800 3,
+      testCase "ends the combo with Good" $
+        foldl (flip applyResolution) initialScore [Hit Perfect 0, Hit Perfect 0, Hit Good 0] @?= Score 700 0,
+      testCase "ends the combo with a miss, and keeps the points" $
+        foldl (flip applyResolution) initialScore [Hit Perfect 0, Missed] @?= Score 300 0,
+      testCase "starts the combo again after it ended" $
+        foldl (flip applyResolution) initialScore [Hit Perfect 0, Missed, Hit Great 0, Hit Perfect 0] @?= Score 800 2,
+      testCase "names the resolutions" $
+        map resolutionLabel [Hit Perfect 0, Hit Great 0, Hit Good 0, Missed] @?= ["Perfect", "Great", "Good", "Miss"],
+      testCase "fades the last judgement out in half a second" $ do
+        fadeAlpha 10 10 @?= 1
+        fadeAlpha 10.25 10 @?= 0.5
+        fadeAlpha 10.5 10 @?= 0
+        fadeAlpha 11 10 @?= 0
+        fadeAlpha 9.9 10 @?= 1
+    ]

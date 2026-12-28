@@ -1,6 +1,6 @@
 module PropertyTest (test_properties) where
 
-import Chart (Judgement (Good, Great, Perfect), Note (Note, noteLane, noteTime), expired, judgeDelta, pressLane)
+import Chart (Judgement (Good, Great, Perfect), Note (Note, noteLane, noteTime), Resolution (Hit, Missed), Score (Score), applyResolution, expired, initialScore, judgeDelta, pressLane, resolutionPoints)
 import Data.IntMap.Strict qualified as IntMap
 import Data.Maybe (isJust, isNothing)
 import Stats (Summary (Summary), linearFit, nearestSigned, positiveSteps, summarize)
@@ -49,7 +49,11 @@ test_properties =
         forAll genNotes $ \ns -> forAll genDelta $ \offset ->
           let now = 5 + offset
               gone = expired now ns IntMap.empty
-           in all (\i -> isNothing (judgeDelta (now - noteTime (ns !! i)))) gone
+           in all (\i -> isNothing (judgeDelta (now - noteTime (ns !! i)))) gone,
+      testProperty "the points are the sum of the points of the resolutions" $
+        forAll (listOf genResolution) $ \rs ->
+          let Score points combo = foldl (flip applyResolution) initialScore rs
+           in points == sum (map resolutionPoints rs) && combo >= 0 && combo <= length rs
     ]
 
 -- | Small whole numbers as Doubles, so that sums and products are exact.
@@ -67,6 +71,15 @@ distinctXs = do
 -- | Time errors up to a quarter of a second, in thousandths.
 genDelta :: Gen Double
 genDelta = (/ 1000) . fromIntegral <$> choose (-250, 250 :: Int)
+
+genResolution :: Gen Resolution
+genResolution = do
+  k <- choose (0, 3 :: Int)
+  pure $ case k of
+    0 -> Hit Perfect 0
+    1 -> Hit Great 0
+    2 -> Hit Good 0
+    _ -> Missed
 
 genNotes :: Gen [Note]
 genNotes = do
