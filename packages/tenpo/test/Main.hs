@@ -1,9 +1,10 @@
 module Main (main) where
 
-import Chart (Judgement (Good, Great, Perfect), Note (Note), Resolution (Hit, Missed), expired, judgeDelta, pressLane)
+import Chart (Judgement (Good, Great, Perfect), Note (Note, noteLane, noteTime), Resolution (Hit, Missed), chart, expired, judgeDelta, pressLane)
 import Clock (startClock, stepClock)
 import Data.Bifunctor (bimap)
 import Data.IntMap.Strict qualified as IntMap
+import Data.Maybe (isJust)
 import Stats (Summary (Summary), linearFit, nearestSigned, positiveSteps, summarize)
 import Test.Hspec (describe, hspec, it, shouldBe)
 
@@ -50,6 +51,56 @@ main = hspec $ do
   describe "Chart.expired" $
     it "lists unresolved notes past the window" $
       expired 1.6 notes (IntMap.fromList [(1, Missed)]) `shouldBe` [0]
+
+  describe "Chart.judgeDelta, edges" $ do
+    it "treats the limits of the windows as inside" $ do
+      judgeDelta 0 `shouldBe` Just Perfect
+      judgeDelta 0.04 `shouldBe` Just Perfect
+      judgeDelta 0.08 `shouldBe` Just Great
+      judgeDelta 0.12 `shouldBe` Just Good
+    it "rejects just beyond the last window" $
+      judgeDelta 0.121 `shouldBe` Nothing
+    it "judges early and late presses alike" $
+      all (\d -> judgeDelta d == judgeDelta (negate d)) [0, 0.01, 0.05, 0.1, 0.119, 0.2] `shouldBe` True
+
+  describe "Chart.chart" $ do
+    it "has its notes in time order" $
+      and (zipWith (<) (map noteTime chart) (drop 1 (map noteTime chart))) `shouldBe` True
+    it "uses only the four lanes, and all of them" $ do
+      all (\n -> noteLane n >= 0 && noteLane n <= 3) chart `shouldBe` True
+      [l | l <- [0 .. 3], any ((== l) . noteLane) chart] `shouldBe` [0 .. 3]
+
+  describe "Chart.pressLane, more" $ do
+    it "picks the closer of two notes in a lane" $
+      pressLane 1.07 0 [Note 1.0 0, Note 1.1 0] IntMap.empty `shouldBe` Just (1, Perfect, 1.07 - 1.1)
+    it "reports a late press as a positive error" $
+      fmap (\(_, _, d) -> d > 0) (pressLane 2.05 1 [Note 2.0 1] IntMap.empty) `shouldBe` Just True
+    it "reports an early press as a negative error" $
+      fmap (\(_, _, d) -> d < 0) (pressLane 1.95 1 [Note 2.0 1] IntMap.empty) `shouldBe` Just True
+    it "does not hit a note that is already resolved" $
+      pressLane 2.0 1 [Note 2.0 1] (IntMap.fromList [(0, Missed)]) `shouldBe` Nothing
+    it "does not hit a note outside the window" $
+      pressLane 2.2 1 [Note 2.0 1] IntMap.empty `shouldBe` Nothing
+    it "returns Nothing for an empty chart" $
+      pressLane 1.0 0 [] IntMap.empty `shouldBe` Nothing
+
+  describe "Chart.expired, more" $ do
+    it "does not list a note that is hit" $
+      expired 5 [Note 1 0] (IntMap.fromList [(0, Hit Perfect 0)]) `shouldBe` []
+    it "does not list a note still inside the window" $
+      expired 2.11 [Note 2.0 0] IntMap.empty `shouldBe` []
+    it "lists a note just beyond the window" $
+      expired 2.13 [Note 2.0 0] IntMap.empty `shouldBe` [0]
+    it "lists the indices in ascending order" $
+      expired 10 [Note 1 0, Note 2 1, Note 3 2] (IntMap.fromList [(1, Missed)]) `shouldBe` [0, 2]
+    it "agrees with pressLane: a note is either pressable or expired, never both" $ do
+      let deltas = [-0.1, 0, 0.05, 0.1, 0.119, 0.121, 0.2]
+          check d =
+            let now = 2.0 + d
+                pressable = isJust (pressLane now 0 [Note 2.0 0] IntMap.empty)
+                gone = expired now [Note 2.0 0] IntMap.empty == [0]
+             in not (pressable && gone)
+      all check deltas `shouldBe` True
 
   describe "Clock.stepClock" $ do
     it "starts from the first raw reading" $
