@@ -4,3 +4,4 @@ packages:
   ./packages/tenpo-ecs-transform
   ./packages/tenpo-ecs-gl
   ./packages/tenpo-ecs-glfw
+  ./packages/tenpo-wasm

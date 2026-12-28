@@ -1,0 +1,84 @@
+cabal-version: 3.0
+name:          tenpo-wasm
+version:       0.1.0.0
+synopsis:      A sandboxed WebAssembly interpreter for the tenpo game
+description:
+  A WebAssembly interpreter for running programs that charts bring with them.
+  Its API and module layout are modeled on the wasm package, but the
+  implementation is original. A program runs under a fuel limit and a memory
+  limit, and it can reach nothing that the host does not hand it.
+
+license:       MIT
+author:        haruki7049
+maintainer:    haruki7049@mail.haruki7049.dev
+category:      Game Engine
+build-type:    Simple
+
+common warnings
+  ghc-options: -Wall -Wmissing-import-lists
+
+library
+  import:           warnings
+  hs-source-dirs:   src
+  default-language: GHC2024
+  exposed-modules:
+    Tenpo.Wasm
+    Tenpo.Wasm.Binary
+    Tenpo.Wasm.Interpreter
+    Tenpo.Wasm.MemOp
+    Tenpo.Wasm.Numeric
+    Tenpo.Wasm.Structure
+    Tenpo.Wasm.Trap
+    Tenpo.Wasm.Validate
+
+  build-depends:
+    , base          >=4.18 && <5
+    , binary
+    , bytestring
+    , containers
+    , text
+    , transformers
+    , vector
+
+test-suite tenpo-wasm-test
+  import:             warnings
+  type:               exitcode-stdio-1.0
+  main-is:            Driver.hs
+  hs-source-dirs:     test
+  other-modules:
+    BinaryTest
+    InterpreterTest
+    NumericTest
+    Support
+    ValidateTest
+
+  default-language:   GHC2024
+
+  -- The main that tasty-discover generates imports Prelude without a list.
+  ghc-options:        -Wno-missing-import-lists
+  build-depends:
+    , base
+    , bytestring
+    , containers
+    , tasty
+    , tasty-hunit
+    , tasty-quickcheck
+    , tenpo-wasm
+    , text
+
+  build-tool-depends: tasty-discover:tasty-discover
+
+benchmark tenpo-wasm-bench
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  main-is:          Main.hs
+  hs-source-dirs:   bench test
+  other-modules:    Support
+  default-language: GHC2024
+  build-depends:
+    , base
+    , bytestring
+    , containers
+    , tasty-bench
+    , tenpo-wasm
+    , text
