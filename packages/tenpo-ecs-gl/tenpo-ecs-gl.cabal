@@ -51,4 +51,5 @@ test-suite tenpo-ecs-gl-test
     , bytestring
     , containers
     , hspec
+    , QuickCheck
     , tenpo-ecs-gl
