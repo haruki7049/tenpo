@@ -54,3 +54,16 @@ They run in `Access` after the world has been updated.
 nix develop
 cabal test tenpo-ecs
 ```
+
+## Benchmarks
+
+```console
+cabal bench tenpo-ecs
+```
+
+The numbers depend on the machine, so no results are kept in the repository. To compare a change, save the numbers before it and compare after it:
+
+```console
+cabal bench tenpo-ecs --benchmark-options='--csv before.csv'
+cabal bench tenpo-ecs --benchmark-options='--baseline before.csv'
+```

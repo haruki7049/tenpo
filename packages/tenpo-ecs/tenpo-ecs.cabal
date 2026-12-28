@@ -62,3 +62,16 @@ test-suite tenpo-ecs-test
     , vector
 
   build-tool-depends: tasty-discover:tasty-discover
+
+benchmark tenpo-ecs-bench
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  main-is:          Main.hs
+  hs-source-dirs:   bench
+  default-language: GHC2024
+  build-depends:
+    , base
+    , deepseq
+    , tasty-bench
+    , tenpo-ecs
+    , vector
