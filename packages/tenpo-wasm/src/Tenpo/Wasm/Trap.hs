@@ -22,6 +22,9 @@ data Trap
   | TrapCallStackExhausted
   | -- | The fuel of the call ran out.
     TrapOutOfFuel
+  | -- | The host asked for a call that cannot be made: an export that does
+    -- not exist, or arguments of the wrong types.
+    TrapInvalidCall String
   | -- | A host function failed.
     TrapHost String
   deriving (Eq, Show)

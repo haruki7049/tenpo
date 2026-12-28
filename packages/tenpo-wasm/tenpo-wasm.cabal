@@ -23,6 +23,7 @@ library
   default-language: GHC2024
   exposed-modules:
     Tenpo.Wasm.Binary
+    Tenpo.Wasm.Interpreter
     Tenpo.Wasm.MemOp
     Tenpo.Wasm.Numeric
     Tenpo.Wasm.Structure
@@ -37,3 +38,31 @@ library
     , text
     , transformers
     , vector
+
+test-suite tenpo-wasm-test
+  import:             warnings
+  type:               exitcode-stdio-1.0
+  main-is:            Driver.hs
+  hs-source-dirs:     test
+  other-modules:
+    BinaryTest
+    InterpreterTest
+    NumericTest
+    Support
+    ValidateTest
+
+  default-language:   GHC2024
+
+  -- The main that tasty-discover generates imports Prelude without a list.
+  ghc-options:        -Wno-missing-import-lists
+  build-depends:
+    , base
+    , bytestring
+    , containers
+    , tasty
+    , tasty-hunit
+    , tasty-quickcheck
+    , tenpo-wasm
+    , text
+
+  build-tool-depends: tasty-discover:tasty-discover
