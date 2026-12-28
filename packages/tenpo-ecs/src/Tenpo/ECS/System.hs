@@ -104,6 +104,7 @@ runQueryFiltered q f = System $ do
   pure (V.fromList (map fst results))
 
 -- | Match the only entity. Fails unless exactly one entity matches.
+{-# INLINEABLE runQuerySingle #-}
 runQuerySingle :: (HasCallStack, MonadIO m) => Query m a -> System m a
 runQuerySingle q = do
   results <- runQuery q
@@ -111,6 +112,7 @@ runQuerySingle q = do
     [a] -> pure a
     other -> error ("runQuerySingle: expected 1 match, found " ++ show (length other))
 
+{-# INLINEABLE runQuerySingleMaybe #-}
 runQuerySingleMaybe :: (MonadIO m) => Query m a -> System m (Maybe a)
 runQuerySingleMaybe q = do
   results <- runQuery q
@@ -127,6 +129,7 @@ readQuery q = readQueryFiltered q mempty
 readQueryFiltered :: (MonadIO m) => Query m a -> QueryFilter -> System m (Vector a)
 readQueryFiltered q f = System $ V.fromList . map fst <$> evaluate q f
 
+{-# INLINEABLE readQuerySingle #-}
 readQuerySingle :: (HasCallStack, MonadIO m) => Query m a -> System m a
 readQuerySingle q = do
   results <- readQuery q
@@ -134,6 +137,7 @@ readQuerySingle q = do
     [a] -> pure a
     other -> error ("readQuerySingle: expected 1 match, found " ++ show (length other))
 
+{-# INLINEABLE readQuerySingleMaybe #-}
 readQuerySingleMaybe :: (MonadIO m) => Query m a -> System m (Maybe a)
 readQuerySingleMaybe q = do
   results <- readQuery q

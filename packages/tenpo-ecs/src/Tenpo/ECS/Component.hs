@@ -118,6 +118,7 @@ removeComponent e@(EntityID i) = do
           pure (Just previous)
 
 -- | Allocate a new entity without components.
+{-# INLINEABLE newEntity #-}
 newEntity :: (MonadIO m) => Access m EntityID
 newEntity = do
   world <- askWorld
@@ -127,6 +128,7 @@ newEntity = do
     pure (EntityID i)
 
 -- | Remove an entity and all of its components, running their hooks.
+{-# INLINEABLE despawnEntity #-}
 despawnEntity :: (MonadIO m) => EntityID -> Access m ()
 despawnEntity e@(EntityID i) = do
   world <- askWorld

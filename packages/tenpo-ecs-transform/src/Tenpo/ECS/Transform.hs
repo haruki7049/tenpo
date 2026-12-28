@@ -72,6 +72,7 @@ composeTransform2D (Transform (V2 px py) (V2 psx psy) pr) (Transform (V2 cx cy) 
 -- | The transform of an entity relative to the world: its own 'Transform2D'
 -- (the identity if it has none), placed inside the global transform of its
 -- 'Parent'.
+{-# INLINEABLE globalTransform2D #-}
 globalTransform2D :: (MonadIO m) => EntityID -> Access m Transform2D
 globalTransform2D e = do
   local <- fromMaybe transform2d <$> lookupComponent e

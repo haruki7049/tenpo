@@ -74,10 +74,12 @@ instance Monoid QueryFilter where
   mempty = QueryFilter Set.empty Set.empty
 
 -- | Only entities that have a component of this type.
+{-# INLINEABLE with #-}
 with :: forall a. (Typeable a) => QueryFilter
 with = QueryFilter (Set.singleton (typeRep (Proxy @a))) Set.empty
 
 -- | Only entities that have no component of this type.
+{-# INLINEABLE without #-}
 without :: forall a. (Typeable a) => QueryFilter
 without = QueryFilter Set.empty (Set.singleton (typeRep (Proxy @a)))
 
@@ -150,6 +152,7 @@ queryMapWithM f (Query needs prepare) =
           _ -> pure Nothing
 
 -- | Like 'queryMapWith', ignoring the new value.
+{-# INLINEABLE queryMapWith_ #-}
 queryMapWith_ :: (Component m b) => (a -> b -> b) -> Query m a -> Query m ()
 queryMapWith_ f q = void (queryMapWith f q)
 

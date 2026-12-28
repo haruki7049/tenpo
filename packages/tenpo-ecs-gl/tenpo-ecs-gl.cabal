@@ -76,5 +76,9 @@ benchmark tenpo-ecs-gl-bench
     , base
     , bytestring
     , containers
+    , deepseq
     , tasty-bench
+    , tenpo-ecs
     , tenpo-ecs-gl
+    , tenpo-ecs-transform
+    , vector

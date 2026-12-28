@@ -53,6 +53,7 @@ import Tenpo.ECS.World.Internal (Access)
 -- | Draw every entity that has a shape and a 'Material'.
 --
 -- Does nothing without a window. Does not swap buffers: 'runAccessGLFW' does.
+{-# INLINEABLE render #-}
 render :: (MonadIO m) => Access m ()
 render = do
   windows <- system (runQuery ((,) <$> query <*> query))
@@ -88,6 +89,7 @@ beginFrame window raw = do
   GL.blend GL.$= GL.Enabled
   GL.blendFunc GL.$= (GL.SrcAlpha, GL.OneMinusSrcAlpha)
 
+{-# INLINEABLE drawShape #-}
 drawShape :: (MonadIO m) => EntityID -> Material -> GL.PrimitiveMode -> [(Float, Float)] -> Access m ()
 drawShape e (SolidColor r g b a) mode vertices = do
   Transform (V2 tx ty) (V2 sx sy) rotation <- globalTransform2D e
@@ -101,6 +103,7 @@ drawShape e (SolidColor r g b a) mode vertices = do
 
 -- | Draw a string with its font. The glyph texture only has an alpha channel, so
 -- the color of the material is modulated by it.
+{-# INLINEABLE drawText #-}
 drawText :: (MonadIO m) => EntityID -> Material -> Font -> String -> Access m ()
 drawText e (SolidColor r g b a) font content = do
   Transform (V2 tx ty) (V2 sx sy) rotation <- globalTransform2D e

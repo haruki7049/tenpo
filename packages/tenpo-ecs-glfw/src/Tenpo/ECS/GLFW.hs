@@ -248,6 +248,7 @@ injectKey raw = recordKey (rawWindowClock raw) (rawWindowKeyStates raw)
 
 -- | Fold what the callbacks collected since the last frame into the entity's
 -- 'Keys' and 'Cursor'.
+{-# INLINEABLE updateInput #-}
 updateInput :: (MonadIO m) => (EntityID, RawWindow) -> Access m ()
 updateInput (e, raw) = do
   collected <- liftIO (atomicModifyIORef' (rawWindowKeyStates raw) (mempty,))
@@ -271,6 +272,7 @@ updateInput (e, raw) = do
 -- The input is collected by the main thread meanwhile, and a press carries the
 -- time at which its key callback ran ('keyPressTime'), not the time of the
 -- frame. The action sees the presses collected up to the start of its frame.
+{-# INLINEABLE runAccessGLFW #-}
 runAccessGLFW :: (MonadIO m) => Access m Bool -> Access m ()
 runAccessGLFW action = do
   windows <- V.toList <$> system (runQuery ((,) <$> entity <*> query))
