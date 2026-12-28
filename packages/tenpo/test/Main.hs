@@ -1,5 +1,6 @@
 module Main (main) where
 
+import Assets (fontBytes)
 import Audio (metronomeBytes)
 import Calibrate (autoTimes, clickTimes, matchWindow)
 import Chart (Judgement (Good, Great, Perfect), Note (Note, noteLane, noteTime), Resolution (Hit, Missed), chart, expired, judgeDelta, pressLane)
@@ -12,7 +13,8 @@ import Data.IntMap.Strict qualified as IntMap
 import Data.Maybe (isJust)
 import Data.Word (Word16)
 import Stats (Summary (Summary), linearFit, nearestSigned, positiveSteps, summarize)
-import Test.Hspec (describe, hspec, it, shouldBe)
+import Tenpo.ECS.GL.Font (GlyphInfo (glyphAdvance, glyphHeight, glyphWidth), Raster (Raster), printableAscii, rasterizeFont)
+import Test.Hspec (anyException, describe, hspec, it, shouldBe, shouldThrow)
 
 main :: IO ()
 main = hspec $ do
@@ -134,6 +136,34 @@ main = hspec $ do
       all (\(a, b) -> b - a > 0.1) (zip autoTimes (drop 1 autoTimes)) `shouldBe` True
     it "adds an offset of less than one frame to a 200 ms grid" $
       all (\(k, t) -> let o = t - (1.0 + 0.2 * k) in o >= 0 && o < 0.0166 + 1e-9) (zip [0 ..] autoTimes) `shouldBe` True
+
+  describe "the embedded font (M PLUS 2 Regular)" $ do
+    it "has a glyph for every printable ASCII character" $ do
+      (_, drawn) <- rasterizeFont fontBytes 32 printableAscii
+      map fst drawn `shouldBe` printableAscii
+    it "gives every glyph one byte per pixel" $ do
+      (missing, drawn) <- rasterizeFont fontBytes 32 printableAscii
+      all (\(Raster g pixels) -> B.length pixels == glyphWidth g * glyphHeight g) (missing : map snd drawn) `shouldBe` True
+    it "draws a letter with ink, and a space without pixels but with an advance" $ do
+      (_, drawn) <- rasterizeFont fontBytes 32 printableAscii
+      Just (Raster a aPixels) <- pure (lookup 'A' drawn)
+      Just (Raster s sPixels) <- pure (lookup ' ' drawn)
+      (glyphWidth a > 0, glyphHeight a > 0, glyphAdvance a > 0, B.any (> 0) aPixels) `shouldBe` (True, True, True, True)
+      (glyphWidth s, glyphHeight s, B.length sPixels, glyphAdvance s > 0) `shouldBe` (0, 0, 0, True)
+    it "draws a capital taller than a small x" $ do
+      (_, drawn) <- rasterizeFont fontBytes 32 "Ax"
+      let heightOf c = [glyphHeight g | (c', Raster g _) <- drawn, c' == c]
+      (heightOf 'x' < heightOf 'A') `shouldBe` True
+    it "draws bigger glyphs at a bigger pixel height" $ do
+      (_, small) <- rasterizeFont fontBytes 16 "A"
+      (_, big) <- rasterizeFont fontBytes 64 "A"
+      let heightOf drawn = [glyphHeight g | (_, Raster g _) <- drawn]
+      and (zipWith (<) (heightOf small) (heightOf big)) `shouldBe` True
+    it "leaves out a repeated character and one the font does not have" $ do
+      (_, drawn) <- rasterizeFont fontBytes 32 "AA\1114111"
+      map fst drawn `shouldBe` "A"
+    it "fails on bytes that are not a font" $
+      rasterizeFont (B.pack [1, 2, 3]) 32 "A" `shouldThrow` anyException
 
   describe "Clock.stepClock" $ do
     it "starts from the first raw reading" $

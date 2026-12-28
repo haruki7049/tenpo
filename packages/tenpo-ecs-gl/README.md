@@ -47,7 +47,7 @@ _ <- spawn (bundle (Text font "Hello") <> bundle (color 1 1 1 1) <> bundle (tran
 - `loadFont bytes pixelHeight characters` creates the glyph texture, so it must run on the thread whose OpenGL context is current: the one that runs the ECS, after the `Window` has been spawned. A character that is not in `characters` or not in the font is drawn as the font's missing glyph.
 - The origin of a `Text` is the left end of its baseline and y points up, so descenders go below the origin. The size is the pixel height given to `loadFont`; scale the `Transform2D` for other sizes (the glyphs are then stretched, not re-rasterized).
 - Control characters (such as a newline) have no glyph and take no room; there is no line wrapping and no kerning yet.
-- The pure parts (`Tenpo.ECS.GL.Text.layoutText` and the atlas packing in `Tenpo.ECS.GL.Font.Atlas`) are tested without a window. Look and feel need a window to check.
+- The parts that need no window are tested: `Tenpo.ECS.GL.Text.layoutText`, the atlas packing in `Tenpo.ECS.GL.Font.Atlas`, `composeAtlas`, and `rasterizeFont` (the FreeType half of `loadFont`, which needs no OpenGL context; it is tested in the `tenpo` package with the embedded font). Look and feel need a window to check.
 
 ## Coordinates
 
