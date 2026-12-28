@@ -13,6 +13,7 @@ cabal run tenpo
 - Keys: `F` and `J`, one per lane. `Escape` quits.
 - The notes fall onto the white judgement line. Each key press plays a hit sound and is judged against the closest note of its lane.
 - Judgements are printed to the console: Perfect within 40 ms, Great within 80 ms, Good within 120 ms. A note that passes the window is a Miss.
+- The score, the combo and the last judgement are drawn on the screen. A Perfect is worth 300 points, a Great 200, a Good 100 and a Miss nothing. A Perfect or a Great continues the combo; a Good or a Miss ends it. The last judgement fades out in half a second.
 - The game ends when the song ends.
 
 ## Calibrate the input

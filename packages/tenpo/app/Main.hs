@@ -5,20 +5,34 @@ module Main (main) where
 import Assets (fontBytes, fontLicense)
 import Audio (bgmBytes, playHit, songFinished, songPosition, startSong, withAudio)
 import Calibrate (Mode (Auto, Manual), calibrate)
-import Chart (Note (Note, noteLane, noteTime), Resolution (Hit, Missed), chart, expired, pressLane)
+import Chart
+  ( Judgement (Good, Great, Perfect),
+    Note (Note, noteLane, noteTime),
+    Resolution (Hit, Missed),
+    Score (scoreCombo, scorePoints),
+    applyResolution,
+    chart,
+    expired,
+    fadeAlpha,
+    initialScore,
+    pressLane,
+    resolutionLabel,
+  )
 import Control.Monad (forM_, when)
 import Control.Monad.IO.Class (MonadIO, liftIO)
 import Data.ByteString.Char8 qualified as BC
-import Data.IORef (modifyIORef', newIORef, readIORef)
+import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
 import Data.IntMap.Strict qualified as IntMap
 import Data.Maybe (fromMaybe)
 import System.Environment (getArgs)
 import System.Exit (exitFailure)
 import System.IO (BufferMode (LineBuffering), hPutStrLn, hSetBuffering, stderr, stdout)
-import Tenpo.ECS (Component, Parent (Parent), Query, bundle, query, queryMapWith_, runAccess_, runQuery, spawn, system)
+import Tenpo.ECS (BundleT, Component, EntityID, Parent (Parent), Query, bundle, query, queryMapWith_, runAccess_, runQuery, spawn, system)
 import Tenpo.ECS qualified as ECS
 import Tenpo.ECS.GL.D2
-  ( Rectangle (Rectangle),
+  ( Font,
+    Material,
+    Rectangle (Rectangle),
     Text (Text),
     Transform (transformTranslation),
     Transform2D,
@@ -61,6 +75,21 @@ speed = 300
 offscreen :: Int
 offscreen = -200
 
+-- | A text with its font, position and parent. White until it is given a color.
+textBundle :: (MonadIO m) => Font -> String -> V2 Int -> EntityID -> BundleT m
+textBundle font content position parent =
+  bundle (Text font content)
+    <> bundle (transform2d {transformTranslation = position} :: Transform2D)
+    <> bundle (color 1 1 1 1)
+    <> bundle (Parent parent)
+
+-- | The color of a judgement, with the given opacity.
+resolutionColor :: Resolution -> Float -> Material
+resolutionColor (Hit Perfect _) = color 1 0.9 0.2
+resolutionColor (Hit Great _) = color 0.3 1 0.4
+resolutionColor (Hit Good _) = color 0.4 0.7 1
+resolutionColor Missed = color 1 0.3 0.3
+
 main :: IO ()
 main = do
   hSetBuffering stdout LineBuffering
@@ -75,6 +104,9 @@ main = do
 game :: IO ()
 game = withAudio bgmBytes $ \audio -> do
   resolvedRef <- newIORef IntMap.empty
+  scoreRef <- newIORef initialScore
+  -- The last resolution, and the song time it was given at.
+  lastRef <- newIORef Nothing
   runAccess_ $ do
     windowEntity <-
       spawn $
@@ -112,6 +144,10 @@ game = withAudio bgmBytes $ \audio -> do
           <> bundle (color 1 1 1 1)
           <> bundle (Parent windowEntity)
 
+    scoreEntity <- spawn (textBundle font "" (V2 560 550) windowEntity)
+    comboEntity <- spawn (textBundle font "" (V2 20 500) windowEntity)
+    judgementEntity <- spawn (textBundle font "" (V2 340 60) windowEntity)
+
     liftIO $ do
       putStrLn "Keys: F J. Escape quits."
       startSong audio
@@ -130,6 +166,8 @@ game = withAudio bgmBytes $ \audio -> do
             case pressLane (fromMaybe now (keyPressTime key keys)) lane chart resolved of
               Just (i, j, d) -> do
                 modifyIORef' resolvedRef (IntMap.insert i (Hit j d))
+                modifyIORef' scoreRef (applyResolution (Hit j d))
+                writeIORef lastRef (Just (Hit j d, fromMaybe now (keyPressTime key keys)))
                 putStrLn $ "lane " ++ show lane ++ ": " ++ show j ++ " (" ++ show (round (d * 1000) :: Int) ++ " ms)"
               Nothing -> putStrLn $ "lane " ++ show lane ++ ": no note"
 
@@ -137,7 +175,18 @@ game = withAudio bgmBytes $ \audio -> do
         resolved <- readIORef resolvedRef
         forM_ (expired now chart resolved) $ \i -> do
           modifyIORef' resolvedRef (IntMap.insert i Missed)
+          modifyIORef' scoreRef (applyResolution Missed)
+          writeIORef lastRef (Just (Missed, now))
           putStrLn $ "lane " ++ show (noteLane (chart !! i)) ++ ": Miss"
+
+      score <- liftIO (readIORef scoreRef)
+      lastResolution <- liftIO (readIORef lastRef)
+      ECS.insert scoreEntity (bundle (Text font ("Score " ++ show (scorePoints score))))
+      ECS.insert comboEntity (bundle (Text font (if scoreCombo score > 0 then show (scoreCombo score) ++ " combo" else "")))
+      forM_ lastResolution $ \(r, since) ->
+        ECS.insert judgementEntity $
+          bundle (Text font (resolutionLabel r))
+            <> bundle (resolutionColor r (realToFrac (fadeAlpha now since)))
 
       resolved <- liftIO (readIORef resolvedRef)
       _ <-
