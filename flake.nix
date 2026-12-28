@@ -89,6 +89,7 @@
             settings.tenpo-ecs-transform.benchmark = true;
             settings.tenpo-ecs-glfw.benchmark = true;
             settings.tenpo-ecs-gl.benchmark = true;
+            settings.tenpo-wasm.benchmark = true;
 
             # On darwin, OpenAL.cabal links Apple's OpenAL.framework, while
             # freealut links openal-soft. Mixing the two leaves the AL calls

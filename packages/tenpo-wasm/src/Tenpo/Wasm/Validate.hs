@@ -9,7 +9,8 @@ module Tenpo.Wasm.Validate
   )
 where
 
-import Control.Monad (forM_, unless, when, zipWithM_)
+import Control.Applicative ((<|>))
+import Control.Monad (forM_, unless, void, when, zipWithM_)
 import Control.Monad.Trans.Class (lift)
 import Control.Monad.Trans.State.Strict (StateT, evalStateT, get, modify', put)
 import Data.Bits (shiftL)
@@ -54,10 +55,10 @@ import Tenpo.Wasm.Structure
         I32Const,
         I64Const,
         If,
+        Load,
         LocalGet,
         LocalSet,
         LocalTee,
-        Load,
         Loop,
         MemoryCopy,
         MemoryFill,
@@ -241,7 +242,6 @@ blockSig tys (BlockIndex i) = case tys V.!? fromIntegral i of
   Just (FuncType ps rs) -> Right (ps, rs)
   Nothing -> Left ("unknown type " ++ show i)
 
-
 instrs :: Ctx -> [Instr] -> V ()
 instrs ctx = mapM_ (instr ctx)
 
@@ -314,7 +314,7 @@ instr ctx i = case i of
     pop (NumT I32)
     pops ps
     setUnreachable
-  Drop -> () <$ popAny
+  Drop -> void popAny
   Select Nothing -> do
     pop (NumT I32)
     a <- popAny
@@ -323,7 +323,7 @@ instr ctx i = case i of
       (Just x, _) | isRef x -> err "type mismatch: untyped select of references"
       (_, Just y) | isRef y -> err "type mismatch: untyped select of references"
       (Just x, Just y) | x /= y -> err "type mismatch: select operands differ"
-      _ -> push (maybe b Just a)
+      _ -> push (a <|> b)
   Select (Just [t]) -> do
     pop (NumT I32)
     pop t
@@ -398,7 +398,7 @@ instr ctx i = case i of
     tt <- at "table" (cTables ctx) t
     when (et /= ttElem tt) $ err "type mismatch: table.init element type"
     pops3
-  ElemDrop e -> () <$ at "element segment" (cElems ctx) e
+  ElemDrop e -> void (at "element segment" (cElems ctx) e)
   TableCopy d s -> do
     dt <- at "table" (cTables ctx) d
     st <- at "table" (cTables ctx) s

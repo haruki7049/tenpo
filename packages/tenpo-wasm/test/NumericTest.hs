@@ -28,9 +28,9 @@ where
 import Data.Bits (countLeadingZeros, countTrailingZeros, popCount, rotateL, shiftL, shiftR)
 import Data.Int (Int32, Int64)
 import Data.Word (Word32, Word64, Word8)
-import Support
-import Test.Tasty.QuickCheck (Property, ioProperty, (==>))
+import Support (localGet, runFn, tF32, tF64, tI32, tI64)
 import Tenpo.Wasm.Interpreter (Value (F32Val, F64Val, I32Val, I64Val))
+import Test.Tasty.QuickCheck (Property, ioProperty, (==>))
 
 -- | Run an instruction of two operands and read the one result.
 two :: [Word8] -> [Word8] -> [Word8] -> Value -> Value -> IO (Maybe Value)
@@ -62,13 +62,13 @@ prop_i32DivU a b = b /= 0 ==> ioProperty ((== Just (I32Val (a `quot` b))) <$> i3
 
 prop_i32DivS :: Word32 -> Word32 -> Property
 prop_i32DivS a b =
-  (b /= 0 && not (s32 a == minBound && s32 b == -1))
-    ==> ioProperty ((== Just (I32Val (fromIntegral (s32 a `quot` s32 b)))) <$> i32op 0x6D a b)
+  (b /= 0 && not (s32 a == minBound && s32 b == -1)) ==>
+    ioProperty ((== Just (I32Val (fromIntegral (s32 a `quot` s32 b)))) <$> i32op 0x6D a b)
 
 prop_i32RemS :: Word32 -> Word32 -> Property
 prop_i32RemS a b =
-  (b /= 0 && s32 b /= -1)
-    ==> ioProperty ((== Just (I32Val (fromIntegral (s32 a `rem` s32 b)))) <$> i32op 0x6F a b)
+  (b /= 0 && s32 b /= -1) ==>
+    ioProperty ((== Just (I32Val (fromIntegral (s32 a `rem` s32 b)))) <$> i32op 0x6F a b)
 
 prop_i32Shl :: Word32 -> Word32 -> Property
 prop_i32Shl a b = ioProperty ((== Just (I32Val (a `shiftL` fromIntegral (b `mod` 32)))) <$> i32op 0x74 a b)
@@ -112,7 +112,7 @@ prop_f64Mul a b = ioProperty (same (a * b) <$> two [tF64, tF64] [tF64] [0xA2] (F
 prop_f32Add :: Float -> Float -> Property
 prop_f32Add a b =
   ioProperty
-    ( ( \r -> case r of
+    ( ( \case
           Just (F32Val y) -> (isNaN (a + b) && isNaN y) || a + b == y
           _ -> False
       )

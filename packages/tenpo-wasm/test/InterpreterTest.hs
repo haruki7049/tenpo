@@ -19,7 +19,7 @@ import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as M
 import Data.Text qualified as T
 import Data.Word (Word8)
-import Support
+import Support (Mod (mCodes, mDataCount, mDatas, mElems, mExports, mFuncs, mGlobals, mImports, mMems, mStart, mTables, mTypes), block, br, brIf, call, dataActive, decodeValid, emptyMod, export, fn, fuelPlenty, funcBody, funcType, i32c, i64c, ifElse, instantiateMod, limits, localGet, localSet, loop, name, runFn, runMod, tF32, tF64, tFuncRef, tI32, tI64, uleb, vec)
 import Tenpo.Wasm.Interpreter
   ( Config (cfgMaxCallDepth, cfgMaxMemoryPages),
     ExternVal (ExtMem),
@@ -348,7 +348,7 @@ tableMod size =
   emptyMod
     { mTypes = [ft [] [tI32], ft [tI32] [tI32], ft [] [tI64]],
       mFuncs = [1, 0, 0, 2],
-      mTables = [[tFuncRef] ++ limits size Nothing],
+      mTables = [tFuncRef : limits size Nothing],
       mExports = [export (T.pack "f") 0 0],
       mElems = [[0] ++ i32c 0 ++ [0x0B] ++ vec [uleb 1, uleb 2, uleb 3]],
       mCodes =
@@ -382,7 +382,7 @@ refMod code =
   emptyMod
     { mTypes = [ft [] [tI32], ft [] []],
       mFuncs = [0, 1],
-      mTables = [[tFuncRef] ++ limits 1 (Just 4)],
+      mTables = [tFuncRef : limits 1 (Just 4)],
       mExports = [export (T.pack "f") 0 0, export (T.pack "g") 0 1],
       mCodes = [funcBody [] code, funcBody [] []]
     }
@@ -473,7 +473,7 @@ test_tailCalls =
               emptyMod
                 { mTypes = [ft [] [tI32]],
                   mFuncs = [0, 0],
-                  mTables = [[tFuncRef] ++ limits 1 Nothing],
+                  mTables = [tFuncRef : limits 1 Nothing],
                   mExports = [export (T.pack "f") 0 0],
                   mElems = [[0] ++ i32c 0 ++ [0x0B] ++ vec [uleb 1]],
                   mCodes = [funcBody [] [i32c 0, [0x13, 0, 0]], funcBody [] [i32c 5]]
@@ -542,7 +542,7 @@ test_host =
           instantiateMod
             defaultConfig
             ( \st -> do
-                f <- newHostFunc st (FuncType [NumT I32] [NumT I32]) (\vs -> case vs of [I32Val x] -> pure [I32Val (x + 10)]; _ -> pure [])
+                f <- newHostFunc st (FuncType [NumT I32] [NumT I32]) (\case [I32Val x] -> pure [I32Val (x + 10)]; _ -> pure [])
                 pure (M.singleton (T.pack "env", T.pack "bump") f)
             )
             hostMod
@@ -696,4 +696,3 @@ test_floats =
       testCase "a reference to a function round-trips as a value" $
         FuncRefVal (Just 3) @?= FuncRefVal (Just 3)
     ]
-

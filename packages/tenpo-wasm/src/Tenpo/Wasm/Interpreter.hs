@@ -47,17 +47,18 @@ module Tenpo.Wasm.Interpreter
 where
 
 import Control.Exception (throwIO, try)
-import Control.Monad (foldM, forM, forM_, unless, when, zipWithM_)
+import Control.Monad (foldM, forM, forM_, unless, void, when, zipWithM_)
 import Data.Bits (shiftR, unsafeShiftL, (.&.))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Unsafe (unsafeUseAsCStringLen)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
+import Data.Int (Int64)
 import Data.IntMap.Strict (IntMap)
 import Data.IntMap.Strict qualified as IM
-import Data.Int (Int64)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as M
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Vector (Vector)
 import Data.Vector qualified as V
@@ -103,10 +104,10 @@ import Tenpo.Wasm.Structure
         I32Const,
         I64Const,
         If,
+        Load,
         LocalGet,
         LocalSet,
         LocalTee,
-        Load,
         Loop,
         MemoryCopy,
         MemoryFill,
@@ -239,7 +240,7 @@ toRaw v = case v of
   F32Val f -> fromIntegral (castFloatToWord32 f)
   F64Val d -> castDoubleToWord64 d
   FuncRefVal m -> maybe nullRef fromIntegral m
-  ExternRefVal m -> maybe nullRef id m
+  ExternRefVal m -> fromMaybe nullRef m
 
 fromRaw :: ValType -> Word64 -> Value
 fromRaw t w = case t of
@@ -429,7 +430,7 @@ data Op
 -- | Compile a body. The list holds the arities of the labels around it,
 -- innermost first.
 compileBody :: Vector FuncType -> [Int] -> [Instr] -> [Op]
-compileBody tys = \labels -> map (compileInstr tys labels)
+compileBody tys labels = map (compileInstr tys labels)
 
 compileInstr :: Vector FuncType -> [Int] -> Instr -> Op
 compileInstr tys labels i = case i of
@@ -469,7 +470,7 @@ compileInstr tys labels i = case i of
   where
     sub = compileBody tys
     target l = let l' = fromIntegral l in (l', labels !! l')
-    tyOf ty = maybe (FuncType [] []) id (tys V.!? fromIntegral ty)
+    tyOf ty = fromMaybe (FuncType [] []) (tys V.!? fromIntegral ty)
     arity :: BlockType -> (Int, Int)
     arity bt = case blockSig tys bt of
       Right (ps, rs) -> (length ps, length rs)
@@ -512,7 +513,7 @@ callC depth c args = case c of
   HostC _ (FuncType ps rs) f -> do
     out <- f (zipWith fromRaw ps args)
     unless (map valueType out == rs) $ throwIO (TrapHost "the host function returned values of the wrong types")
-    forM_ out $ \v -> case v of
+    forM_ out $ \case
       ExternRefVal (Just h) | h == nullRef -> throwIO (TrapHost "the handle maxBound is reserved")
       _ -> pure ()
     pure (map toRaw out)
@@ -603,7 +604,7 @@ run env = go
         _ -> bad
       OBrTable ts d -> case st of
         c : r ->
-          let (l, n) = maybe d id (ts V.!? fromIntegral (w32 c))
+          let (l, n) = fromMaybe d (ts V.!? fromIntegral (w32 c))
            in pure (Jump l (take n r))
         _ -> bad
       OCall f -> do
@@ -711,7 +712,7 @@ other inst i st = case (i, st) of
   (MemoryGrow, d : r) -> do
     md@(MemData p pages) <- readIORef (miData mem0)
     let new = pages + fromIntegral (w32 d)
-        cap = min (maybe 65536 id (miMax mem0)) (cfgMaxMemoryPages cfg)
+        cap = min (fromMaybe 65536 (miMax mem0)) (cfgMaxMemoryPages cfg)
     if new > cap
       then pure (0xFFFFFFFF : r)
       else do
@@ -764,7 +765,7 @@ other inst i st = case (i, st) of
     es <- readIORef (tiElems tbl)
     let old = VUM.length es
         new = fromIntegral old + fromIntegral (w32 n) :: Word64
-        cap = min (maybe 0xFFFFFFFF id (tiMax tbl)) (cfgMaxTableSize cfg)
+        cap = min (fromMaybe 0xFFFFFFFF (tiMax tbl)) (cfgMaxTableSize cfg)
     if new > cap
       then pure (0xFFFFFFFF : r)
       else do
@@ -855,18 +856,18 @@ instantiate st imports vm fuel = do
                     V.fromList impFuncs
                       V.++ V.fromList
                         [ WasmC i ft inst (VU.fromList (map zeroOf (ps ++ locals))) (compileBody tys [length rs] body)
-                          | (i, Func tyIdx locals body) <- zip fids (modFuncs m),
-                            let ft@(FuncType ps rs) = tys V.! fromIntegral tyIdx
+                        | (i, Func tyIdx locals body) <- zip fids (modFuncs m),
+                          let ft@(FuncType ps rs) = tys V.! fromIntegral tyIdx
                         ]
                   exportsMap =
                     M.fromList
                       [ (n, ev)
-                        | Export n d <- modExports m,
-                          let ev = case d of
-                                ExportFunc i -> ExtFunc (funcs V.! fromIntegral i)
-                                ExportTable i -> ExtTable (tablesAll V.! fromIntegral i)
-                                ExportMem i -> ExtMem (memsAll V.! fromIntegral i)
-                                ExportGlobal i -> ExtGlobal (allGlobals V.! fromIntegral i)
+                      | Export n d <- modExports m,
+                        let ev = case d of
+                              ExportFunc i -> ExtFunc (funcs V.! fromIntegral i)
+                              ExportTable i -> ExtTable (tablesAll V.! fromIntegral i)
+                              ExportMem i -> ExtMem (memsAll V.! fromIntegral i)
+                              ExportGlobal i -> ExtGlobal (allGlobals V.! fromIntegral i)
                       ]
                   tablesAll = V.fromList (impTables ++ tables)
                   memsAll = V.fromList (impMems ++ mems)
@@ -907,7 +908,7 @@ initialise inst m funcIds globals = do
     DataPassive -> pure ()
   case modStart m of
     Nothing -> pure ()
-    Just s -> () <$ callC 0 (iFuncs inst V.! fromIntegral s) []
+    Just s -> void (callC 0 (iFuncs inst V.! fromIntegral s) [])
 
 -- | Evaluate a constant expression to its raw value.
 evalConst :: Vector Int -> Vector GlobalInst -> [Instr] -> IO Word64
@@ -974,4 +975,3 @@ invokeExport :: Store -> Instance -> Text -> [Value] -> Int -> IO (Either Trap [
 invokeExport st inst name args fuel = case M.lookup name (iExports inst) of
   Just (ExtFunc c) -> invoke st c args fuel
   _ -> pure (Left (TrapInvalidCall ("no exported function " ++ show name)))
-

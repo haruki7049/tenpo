@@ -22,6 +22,7 @@ library
   hs-source-dirs:   src
   default-language: GHC2024
   exposed-modules:
+    Tenpo.Wasm
     Tenpo.Wasm.Binary
     Tenpo.Wasm.Interpreter
     Tenpo.Wasm.MemOp
@@ -66,3 +67,18 @@ test-suite tenpo-wasm-test
     , text
 
   build-tool-depends: tasty-discover:tasty-discover
+
+benchmark tenpo-wasm-bench
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  main-is:          Main.hs
+  hs-source-dirs:   bench test
+  other-modules:    Support
+  default-language: GHC2024
+  build-depends:
+    , base
+    , bytestring
+    , containers
+    , tasty-bench
+    , tenpo-wasm
+    , text

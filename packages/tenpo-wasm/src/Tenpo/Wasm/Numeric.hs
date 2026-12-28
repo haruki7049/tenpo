@@ -23,7 +23,7 @@ import Data.Bits
     (.&.),
     (.|.),
   )
-import Data.Int (Int32, Int64, Int8, Int16)
+import Data.Int (Int16, Int32, Int64, Int8)
 import Data.Word (Word16, Word32, Word64)
 import GHC.Float
   ( castDoubleToWord64,
@@ -225,9 +225,9 @@ binI32 =
       ( \a b ->
           if w32 b == 0 then Left TrapIntegerDivideByZero else Right (r32 (w32 a `rem` w32 b))
       ),
-    Binary (\a b -> a .&. b),
-    Binary (\a b -> a .|. b),
-    Binary (\a b -> a `xor` b),
+    Binary (.&.),
+    Binary (.|.),
+    Binary xor,
     Binary (\a b -> r32 (w32 a `shiftL` fromIntegral (w32 b .&. 31))),
     Binary (\a b -> fromS32 (s32 a `shiftR` fromIntegral (w32 b .&. 31))),
     Binary (\a b -> r32 (w32 a `shiftR` fromIntegral (w32 b .&. 31))),
@@ -280,7 +280,7 @@ unF32 =
 unF64 :: [Word64 -> Word64]
 unF64 =
   [ \a -> a .&. complement signBit64,
-    \a -> a `xor` signBit64,
+    (`xor` signBit64),
     fromF64 . roundVia ceiling . f64,
     fromF64 . roundVia floor . f64,
     fromF64 . roundVia truncate . f64,
@@ -331,8 +331,8 @@ minMax isMin toBits nan a b
             then (if isNegativeZero a then a else b)
             else (if isNegativeZero a then b else a)
         )
-  | isMin = toBits (if a < b then a else b)
-  | otherwise = toBits (if a > b then a else b)
+  | isMin = toBits (min a b)
+  | otherwise = toBits (max a b)
 
 -- * Conversions
 

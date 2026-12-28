@@ -57,10 +57,10 @@ import Tenpo.Wasm.Structure
         I32Const,
         I64Const,
         If,
+        Load,
         LocalGet,
         LocalSet,
         LocalTee,
-        Load,
         Loop,
         MemoryCopy,
         MemoryFill,
@@ -212,11 +212,10 @@ getLimits :: Get Limits
 getLimits = do
   flag <- getWord8
   case flag of
-    0 -> (\mn -> Limits mn Nothing) . fromIntegral <$> getU32
+    0 -> (`Limits` Nothing) . fromIntegral <$> getU32
     1 -> do
       mn <- getU32
-      mx <- getU32
-      pure (Limits (fromIntegral mn) (Just (fromIntegral mx)))
+      Limits (fromIntegral mn) . Just . fromIntegral <$> getU32
     _ -> fail ("unsupported limits flag " ++ show flag)
 
 getTableType :: Get TableType
@@ -274,8 +273,7 @@ getMemArg = do
   align <- getU32
   when (align >= 64) $ fail "malformed memop flags"
   when (align >= 32) $ fail "multiple memories are not supported"
-  off <- getU32
-  pure (MemArg align (fromIntegral off))
+  MemArg align . fromIntegral <$> getU32
 
 getZeroByte :: String -> Get ()
 getZeroByte what = do
@@ -300,13 +298,11 @@ getInstr op = case op of
   0x10 -> Call <$> getU32
   0x11 -> do
     ty <- getU32
-    tbl <- getU32
-    pure (CallIndirect ty tbl)
+    CallIndirect ty <$> getU32
   0x12 -> ReturnCall <$> getU32
   0x13 -> do
     ty <- getU32
-    tbl <- getU32
-    pure (ReturnCallIndirect ty tbl)
+    ReturnCallIndirect ty <$> getU32
   0x1A -> pure Drop
   0x1B -> pure (Select Nothing)
   0x1C -> Select . Just <$> getVec getValType
@@ -326,9 +322,7 @@ getInstr op = case op of
   0x42 -> I64Const <$> getS64
   0x43 -> F32Const <$> getWord32le
   0x44 -> F64Const <$> getWord64le
-  0xD0 -> do
-    t <- getRefType
-    pure (RefNull (refHeap t))
+  0xD0 -> RefNull . refHeap <$> getRefType
   0xD1 -> pure RefIsNull
   0xD2 -> RefFunc <$> getU32
   0xFC -> getU32 >>= getPrefixed
@@ -353,13 +347,11 @@ getPrefixed n = case n of
   11 -> getZeroByte "memory.fill" >> pure MemoryFill
   12 -> do
     e <- getU32
-    t <- getU32
-    pure (TableInit e t)
+    TableInit e <$> getU32
   13 -> ElemDrop <$> getU32
   14 -> do
     d <- getU32
-    s <- getU32
-    pure (TableCopy d s)
+    TableCopy d <$> getU32
   15 -> TableGrow <$> getU32
   16 -> TableSize <$> getU32
   17 -> TableFill <$> getU32
@@ -397,7 +389,7 @@ getModule = do
   version <- getByteString 4
   unless (version == LBS.toStrict (LBS.pack [0x01, 0x00, 0x00, 0x00])) $ fail "unknown binary version"
   secs <- getSections 0 emptySections
-  codes <- pure (fromMaybe [] (secCodes secs))
+  let codes = fromMaybe [] (secCodes secs)
   when (length (secFuncs secs) /= length codes) $
     fail "function and code section have inconsistent lengths"
   case (secDataCount secs, secDatas secs) of
@@ -571,4 +563,3 @@ getCode = do
     let locals = concatMap (\(n, t) -> replicate (fromIntegral n) t) groups
     body <- getExpr
     pure (locals, body)
-

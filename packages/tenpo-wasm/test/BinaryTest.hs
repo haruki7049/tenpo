@@ -3,7 +3,7 @@ module BinaryTest (test_reader) where
 import Data.ByteString qualified as BS
 import Data.Text qualified as T
 import Data.Word (Word8)
-import Support
+import Support (Mod (mCodes, mDataCount, mElems, mExports, mFuncs, mMems, mTables, mTypes), emptyMod, encode, fn, funcBody, funcType, i32c, limits, localGet, name, tFuncRef, tI32, uleb, vec)
 import Tenpo.Wasm.Binary (decodeModule)
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (assertBool, testCase)
@@ -22,8 +22,8 @@ test_reader =
   testGroup
     "binary reader"
     [ accepts "an empty module" header,
-      rejects "a wrong magic number" ([0x01, 0x61, 0x73, 0x6D, 0x01, 0, 0, 0]),
-      rejects "a wrong version" ([0x00, 0x61, 0x73, 0x6D, 0x02, 0, 0, 0]),
+      rejects "a wrong magic number" [0x01, 0x61, 0x73, 0x6D, 0x01, 0, 0, 0],
+      rejects "a wrong version" [0x00, 0x61, 0x73, 0x6D, 0x02, 0, 0, 0],
       rejects "a truncated header" (take 6 header),
       rejects "a section that is longer than the file" (header ++ [1, 10, 0]),
       rejects "data after the last section" (header ++ [0xFF]),
@@ -54,7 +54,7 @@ elemKinds =
   emptyMod
     { mTypes = [funcType [] []],
       mFuncs = [0],
-      mTables = [[tFuncRef] ++ limits 2 Nothing],
+      mTables = [tFuncRef : limits 2 Nothing],
       mCodes = [funcBody [] []],
       mElems =
         [ [0] ++ i32c 0 ++ [0x0B] ++ vec [uleb 0],
