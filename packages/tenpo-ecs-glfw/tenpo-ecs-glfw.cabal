@@ -28,11 +28,19 @@ library
     , vector
 
 test-suite tenpo-ecs-glfw-test
-  import:           warnings
-  type:             exitcode-stdio-1.0
-  main-is:          Main.hs
-  hs-source-dirs:   test
-  default-language: GHC2024
+  import:             warnings
+  type:               exitcode-stdio-1.0
+  main-is:            Driver.hs
+  hs-source-dirs:     test
+  other-modules:
+    InputTest
+    KeysTest
+    Support
+
+  default-language:   GHC2024
+
+  -- The main that tasty-discover generates imports Prelude without a list.
+  ghc-options:        -Wno-missing-import-lists
   build-depends:
     , base
     , containers
@@ -42,3 +50,5 @@ test-suite tenpo-ecs-glfw-test
     , tasty-quickcheck
     , tenpo-ecs
     , tenpo-ecs-glfw
+
+  build-tool-depends: tasty-discover:tasty-discover
