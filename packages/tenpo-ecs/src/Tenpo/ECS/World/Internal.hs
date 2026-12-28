@@ -10,12 +10,13 @@ module Tenpo.ECS.World.Internal
     runAccess_,
     getWorld,
     modifyWorld,
+    putWorld,
   )
 where
 
 import Control.Monad.IO.Class (MonadIO)
 import Control.Monad.Trans.Class (MonadTrans (lift))
-import Control.Monad.Trans.State.Strict (StateT, evalStateT, get, modify', runStateT)
+import Control.Monad.Trans.State.Strict (StateT, evalStateT, get, modify', put, runStateT)
 import Data.Dynamic (Dynamic)
 import Data.IntMap.Strict (IntMap)
 import Data.IntSet (IntSet)
@@ -61,3 +62,7 @@ getWorld = Access get
 
 modifyWorld :: (Monad m) => (World m -> World m) -> Access m ()
 modifyWorld = Access . modify'
+
+-- | Replace the world, evaluating it to its head.
+putWorld :: (Monad m) => World m -> Access m ()
+putWorld world = Access (put $! world)

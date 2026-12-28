@@ -24,6 +24,7 @@ import Tenpo.ECS.World.Internal
     World (worldEntities, worldNextId, worldRemovers, worldStores),
     getWorld,
     modifyWorld,
+    putWorld,
   )
 
 -- | A component, stored in a world that runs in the monad @m@.
@@ -54,8 +55,9 @@ lookupComponent e = (`lookupRaw` e) <$> getWorld
 
 insertComponent :: forall m a. (Component m a) => EntityID -> a -> Access m ()
 insertComponent e@(EntityID i) new = do
-  old <- lookupComponent e
-  modifyWorld $ \world ->
+  world <- getWorld
+  let old = lookupRaw world e
+  putWorld
     world
       { worldStores =
           Map.alter
@@ -63,10 +65,9 @@ insertComponent e@(EntityID i) new = do
             key
             (worldStores world),
         worldRemovers =
-          Map.insert
-            key
-            (\target -> void (removeComponent target :: Access m (Maybe a)))
-            (worldRemovers world)
+          if Map.member key (worldRemovers world)
+            then worldRemovers world
+            else Map.insert key (\target -> void (removeComponent target :: Access m (Maybe a))) (worldRemovers world)
       }
   case old of
     Nothing -> componentOnInsert e new
@@ -76,12 +77,11 @@ insertComponent e@(EntityID i) new = do
 
 removeComponent :: forall m a. (Component m a) => EntityID -> Access m (Maybe a)
 removeComponent e@(EntityID i) = do
-  old <- lookupComponent e
-  case old of
+  world <- getWorld
+  case lookupRaw world e of
     Nothing -> pure Nothing
     Just previous -> do
-      modifyWorld $ \world ->
-        world {worldStores = Map.adjust (IntMap.delete i) (typeRep (Proxy @a)) (worldStores world)}
+      putWorld world {worldStores = Map.adjust (IntMap.delete i) (typeRep (Proxy @a)) (worldStores world)}
       componentOnRemove e previous
       pure (Just previous)
 
