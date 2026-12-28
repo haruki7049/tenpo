@@ -18,3 +18,16 @@ An entity without a `Transform2D` counts as the identity.
 
 `GlobalTransform` is only a component type; nothing keeps it up to date.
 `globalTransform2D` computes the value on demand.
+
+## Benchmarks
+
+```console
+cabal bench tenpo-ecs-transform
+```
+
+The numbers depend on the machine, so no results are kept in the repository. To compare a change, save the numbers before it and compare after it:
+
+```console
+cabal bench tenpo-ecs-transform --benchmark-options='--csv before.csv'
+cabal bench tenpo-ecs-transform --benchmark-options='--baseline before.csv'
+```
