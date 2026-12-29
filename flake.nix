@@ -84,6 +84,9 @@
           haskellProjects.default = {
             basePackages = pkgs.haskell.packages.ghc912;
 
+            # Only executables included for tnepo's Nix derivation
+            settings.tenpo.separateBinOutput = true;
+
             # The benchmarks are built, but not run, so that they do not rot.
             settings.tenpo-ecs.benchmark = true;
             settings.tenpo-ecs-transform.benchmark = true;
