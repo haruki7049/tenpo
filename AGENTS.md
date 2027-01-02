@@ -14,10 +14,9 @@ tenpo is a 2D rhythm game written in Haskell, built on its own ECS packages.
 | `packages/tenpo-ecs-transform` | 2D transforms. |
 | `packages/tenpo-ecs-glfw` | Window and input through GLFW. |
 | `packages/tenpo-ecs-gl` | 2D drawing with fixed-function OpenGL, fonts and text. |
-| `packages/tenpo-wasm` | A sandboxed WebAssembly interpreter, for charts that are programs. It is not connected to the game yet. |
 
 The ECS packages are original code modeled on the API and package split of aztecs. Do not copy aztecs source into
-the repository. The same holds for `tenpo-wasm` and the `wasm` package on Hackage.
+the repository.
 
 ## Verify a change
 
