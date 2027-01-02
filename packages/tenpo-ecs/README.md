@@ -44,7 +44,7 @@ They run in `Access` after the world has been updated.
 
 ## Differences from aztecs
 
-- Components are stored per type in an `IntMap` of `Dynamic` values, not in archetypes.
+- Components are stored per type in a mutable sparse set, not in archetypes.
 - Events, observers, dynamic queries, the `queryMapAccum` family and parallel system execution are not implemented.
 - `entity` is a plain function, not a method of a query class.
 

@@ -67,7 +67,7 @@ The manual numbers include the player's own timing noise. To measure the code fr
 cabal run tenpo -- calibrate --auto
 ```
 
-No user is needed. Key events for `d` are handed to the window with `injectKey` (from `tenpo-ecs-glfw`) 40 times at known times. They take the same path as real events, from the key callback onwards. The report compares the recorded times with the sending times:
+No user is needed. Key events for `F` are handed to the window with `injectKey` (from `tenpo-ecs-glfw`) 40 times at known times. They take the same path as real events, from the key callback onwards. The report compares the recorded times with the sending times:
 
 - Input latency: when a frame saw the press, minus when the event was injected.
 - Audio clock error: the playback position minus a line fitted through all readings.
@@ -78,7 +78,7 @@ The operating system and the compositor are not part of this path, so their dela
 ## How it works
 
 - The game clock is the song clock of `src/Clock.hs`: a monotonic clock anchored to the audio start, with its offset to the OpenAL playback position (`secOffset`) averaged over many readings. The raw position moves in steps of about 5.33 ms; the song clock does not. Notes are placed from it, and judged against it.
-- The font (`assets/fonts/MPLUS2-Regular.ttf`, SIL OFL 1.1) and its license (`assets/fonts/OFL.txt`) are embedded too (`src/Assets.hs`); `tenpo license` prints the license. The game draws the fixed text `tenpo` with it at the top left.
+- The font (`assets/fonts/MPLUS2-Regular.ttf`, SIL OFL 1.1) and its license (`assets/fonts/OFL.txt`) are embedded too (`src/Assets.hs`); `tenpo license` prints the license. The game draws its title, the score, the combo and the last judgement with it.
 - The default song and the hit sound are embedded in the executable with `file-embed` (`assets/audio/bgm.wav`, `assets/audio/hit.wav`) and decoded by ALUT. The executable does not read `assets/` at run time. A chart file can name another song, which is read from disk when the chart is played.
 - `src/Chart.hs` holds the notes and the judgement logic, `src/ChartFile.hs` reads a chart file into notes, and `src/Stats.hs` holds the statistics of the calibration. They are pure: no IO and no engine types.
 - `src/Audio.hs` wraps OpenAL. `app/Main.hs` is the game loop.
@@ -93,7 +93,6 @@ An audio device and an OpenGL-capable display are needed to play.
 - A chart with more than two lanes is refused, because the game has two lane keys.
 - The notes are not checked against the length of the song: a note after the end of the audio is never played.
 - The song is a generated test tone.
-- There is no score or combo, and the only on-screen text is a fixed `tenpo`.
 
 ## About the numbers of `calibrate --auto`
 
