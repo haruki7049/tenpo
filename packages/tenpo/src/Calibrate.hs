@@ -73,7 +73,7 @@ sleepUntil target = do
       if remaining > 0.003 then threadDelay (floor ((remaining - 0.002) * 1e6)) else yield
       sleepUntil target
 
--- | Press and release @d@ at each of 'autoTimes' after @start@, logging the
+-- | Press and release @F@ at each of 'autoTimes' after @start@, logging the
 -- time just before each press is injected.
 injectKeys :: RawWindow -> Double -> IORef [Double] -> IO ()
 injectKeys raw start injections = forM_ autoTimes $ \t -> do

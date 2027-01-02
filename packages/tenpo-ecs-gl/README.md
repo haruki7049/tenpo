@@ -27,7 +27,7 @@ main = withGLFW . runAccess_ $ do
 
 - Shapes: `Rectangle`, `Circle`, `Triangle`. Rectangles and circles are centered on the origin of their transform.
 - `Material`: a solid RGBA color, built with `color`.
-- `render`: clears the window and draws every entity that has a shape and a `Material`.
+- `render`: clears the window and draws every entity that has a shape or a `Text`, and a `Material`.
   It does nothing without a window, and it does not swap buffers; `runAccessGLFW` does.
 
 ## Text
@@ -57,8 +57,8 @@ Transforms are composed along the `Parent` chain, and the rotation is in degrees
 
 ## Not implemented
 
-Meshes, images, sprites and sprite sheets, and text.
-Shapes are drawn grouped by type, so the draw order between types is fixed: rectangles, then circles, then triangles.
+Meshes, images, and sprites and sprite sheets.
+Entities are drawn grouped by type, so the draw order between types is fixed: rectangles, then circles, then triangles, then texts.
 
 ## Benchmarks
 
