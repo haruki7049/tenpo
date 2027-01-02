@@ -40,11 +40,9 @@ executable tenpo
     , containers
     , file-embed
     , filepath
-    , process
     , tenpo-ecs
     , tenpo-ecs-gl
     , tenpo-ecs-glfw
-    , unix
 
 test-suite tenpo-test
   import:             warnings
